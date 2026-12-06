@@ -4,7 +4,7 @@ import plistlib
 from pathlib import Path
 
 
-def signing_settings(profile_path, bundle_id):
+def signing_settings(profile_path, bundle_id, app_group):
     with profile_path.open("rb") as profile_file:
         profile = plistlib.load(profile_file)
 
@@ -12,6 +12,8 @@ def signing_settings(profile_path, bundle_id):
     entitlements = profile["Entitlements"]
     if not profile.get("ProvisionedDevices") or entitlements.get("get-task-allow"):
         raise SystemExit(f"{profile_path.stem} requires an Ad Hoc distribution profile.")
+    if app_group not in entitlements.get("com.apple.security.application-groups", []):
+        raise SystemExit(f"{profile_path.stem} profile must include App Group {app_group}.")
     app_id = entitlements["application-identifier"]
     if app_id.split(".", 1)[1] != bundle_id:
         raise SystemExit(f"{profile_path.stem} profile must match {bundle_id}.")
@@ -30,6 +32,9 @@ def main():
     signed = os.environ["SIGNED"] == "true"
     spec = json.loads(Path("project.yml").read_text(encoding="utf-8"))
 
+    app_group = f"group.{base_id}"
+    spec["settings"]["base"]["DRECO_APP_GROUP"] = app_group
+
     for target, profile, bundle_id in (
         ("WidgetDreco", "App", base_id),
         ("DrecoWidgets", "Widget", f"{base_id}.widgets"),
@@ -37,7 +42,7 @@ def main():
         settings = spec["targets"][target]["settings"]["base"]
         settings["PRODUCT_BUNDLE_IDENTIFIER"] = bundle_id
         if signed:
-            settings.update(signing_settings(temp / f"{profile}.plist", bundle_id))
+            settings.update(signing_settings(temp / f"{profile}.plist", bundle_id, app_group))
         else:
             settings["CODE_SIGNING_ALLOWED"] = "NO"
 

@@ -1,6 +1,6 @@
 # WidgetDreco
 
-iOS 18 ve üzeri için SwiftUI ve WidgetKit ile geliştirilmiş küçük ve orta boy Ana Ekran widget’ı. Saat ve takvim seçenekleri ile üç renk teması var. Uygulama önizleme sunar. Her widget’ın ayarı Ana Ekrandaki **Widget’ı Düzenle** menüsünden yapılır.
+iOS 18 ve üzeri için SwiftUI ve WidgetKit ile geliştirilmiş küçük ve orta boy Ana Ekran widget’ı. Saat ve takvimin yanında fotoğraf widget’ları da sunar. Widget Stüdyosu’nda fotoğraf seç, yerleşimi ve yazıyı düzenle ve tasarımı kaydet. Ana Ekrana **Fotoğraf** widget’ını ekle ve **Widget’ı Düzenle → Tasarım** menüsünden kaydını seç.
 
 ## Widget etiketini gizleme
 
@@ -12,7 +12,7 @@ Bu klasörün içeriğini `.github` dahil GitHub deposunun köküne gönder. Her
 
 ### Kayıtlı iPhone’a kurulabilen IPA
 
-Apple Developer hesabında ana uygulama ve widget uzantısı için iki açık App ID ve bunlara ait iki Ad Hoc profil oluştur. Hedef cihazın UDID’sini iki profile de ekle. GitHub deposunda **Settings → Secrets and variables → Actions** altında aşağıdakileri tanımla.
+Apple Developer hesabında ana uygulama ve widget uzantısı için iki açık App ID ve bunlara ait iki Ad Hoc profil oluştur. Hedef cihazın UDID’sini iki profile de ekle. Apple Developer’da `group.<IOS_BUNDLE_ID>` App Group kimliğini oluştur, iki App ID’de de App Groups özelliğini açıp bu grubu ekle ve iki profili yeniden oluştur. Fotoğraf widget’ının kayıtlara erişebilmesi için kurulum sırasında bu App Group yetkisi iki hedefin imzasında da bulunmalı. GitHub deposunda **Settings → Secrets and variables → Actions** altında aşağıdakileri tanımla.
 
 - Depo değişkeni `IOS_BUNDLE_ID` — Apple Developer hesabına kaydettiğin ana kimlik. Uzantının kimliği ana kimlik + `.widgets`.
 - Gizli değişken `IOS_P12_BASE64` — özel anahtarını içeren Apple Distribution .p12 dosyasının Base64 içeriği.

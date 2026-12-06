@@ -41,6 +41,13 @@ struct DrecoProvider: AppIntentTimelineProvider {
 }
 
 @main
+struct DrecoWidgetBundle: WidgetBundle {
+    var body: some Widget {
+        DrecoPhotoWidget()
+        DrecoWidget()
+    }
+}
+
 struct DrecoWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "Dreco", intent: DrecoConfiguration.self, provider: DrecoProvider()) { entry in
