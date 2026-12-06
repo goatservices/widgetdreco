@@ -3,3 +3,5 @@ Widget/Info.plist
 DerivedData/
 .ci-project.yml
 App/Info.plist
+*.mobileprovision
+*.p12

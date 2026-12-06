@@ -17,6 +17,7 @@ jobs:
     env:
       SIGNED: ${{ inputs.signed == true }}
       IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'com.widgetdreco.app' }}
+      IOS_APP_GROUP: ${{ vars.IOS_APP_GROUP }}
     steps:
       - uses: actions/checkout@v4
       - name: Identify Xcode version

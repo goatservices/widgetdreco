@@ -12,9 +12,10 @@ Bu klasörün içeriğini `.github` dahil GitHub deposunun köküne gönder. Her
 
 ### Kayıtlı iPhone’a kurulabilen IPA
 
-Apple Developer hesabında ana uygulama ve widget uzantısı için iki açık App ID ve bunlara ait iki Ad Hoc profil oluştur. Hedef cihazın UDID’sini iki profile de ekle. Apple Developer’da `group.<IOS_BUNDLE_ID>` App Group kimliğini oluştur, iki App ID’de de App Groups özelliğini açıp bu grubu ekle ve iki profili yeniden oluştur. Fotoğraf widget’ının kayıtlara erişebilmesi için bu App Group yetkisi iki hedefin imzasında da bulunmalı. Yetki olmadan tasarımlar uygulamada yerel olarak kaydedilir. Aynı uygulama kurulumu ortak gruba erişebildiğinde yerel tasarımlar widget kitaplığına taşınır. GitHub deposunda **Settings → Secrets and variables → Actions** altında aşağıdakileri tanımla.
+Apple Developer hesabında ana uygulama ve widget uzantısı için iki açık App ID ve bunlara ait iki Ad Hoc profil oluştur. Hedef cihazın UDID’sini iki profile de ekle. Apple Developer’da iki App ID’de de App Groups özelliğini açıp aynı grubu ekle. Varsayılan grup kimliği `group.<IOS_BUNDLE_ID>`. Grubu bağladıktan sonra iki profili oluştur. Fotoğraf widget’ının kayıtlara erişebilmesi için bu App Group yetkisi iki hedefin imzasında da bulunmalı. Yetki olmadan tasarımlar uygulamada yerel olarak kaydedilir. Aynı uygulama kurulumu ortak gruba erişebildiğinde yerel tasarımlar widget kitaplığına taşınır. GitHub deposunda **Settings → Secrets and variables → Actions** altında aşağıdakileri tanımla.
 
 - Depo değişkeni `IOS_BUNDLE_ID` — Apple Developer hesabına kaydettiğin ana kimlik. Uzantının kimliği ana kimlik + `.widgets`.
+- İsteğe bağlı depo değişkeni `IOS_APP_GROUP` — mevcut bir ortak grubu kullanmak için tam grup kimliği. Örneğin `group.com.widgetdreco.app`.
 - Gizli değişken `IOS_P12_BASE64` — özel anahtarını içeren Apple Distribution .p12 dosyasının Base64 içeriği.
 - Gizli değişken `IOS_P12_PASSWORD` — .p12 parolası.
 - Gizli değişken `IOS_APP_PROFILE_BASE64` — ana uygulamanın Ad Hoc .mobileprovision dosyasının Base64 içeriği.

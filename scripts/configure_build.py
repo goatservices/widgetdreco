@@ -32,7 +32,7 @@ def main():
     signed = os.environ["SIGNED"] == "true"
     spec = json.loads(Path("project.yml").read_text(encoding="utf-8"))
 
-    app_group = f"group.{base_id}"
+    app_group = os.environ.get("IOS_APP_GROUP") or f"group.{base_id}"
     spec["settings"]["base"]["DRECO_APP_GROUP"] = app_group
 
     for target, profile, bundle_id in (
