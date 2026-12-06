@@ -1,0 +1,89 @@
+name: iOS IPA
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      signed:
+        description: Sign for devices registered in the Ad Hoc profiles
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-15-intel
+    env:
+      SIGNED: ${{ inputs.signed == true }}
+      IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'com.widgetdreco.app' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Install signing credentials
+        if: inputs.signed == true
+        env:
+          P12_BASE64: ${{ secrets.IOS_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
+          APP_PROFILE: ${{ secrets.IOS_APP_PROFILE_BASE64 }}
+          WIDGET_PROFILE: ${{ secrets.IOS_WIDGET_PROFILE_BASE64 }}
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/dreco-signing.keychain-db"
+          password="$(openssl rand -hex 24)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security list-keychains -d user -s "$keychain"
+          printf '%s' "$P12_BASE64" | base64 -D > "$RUNNER_TEMP/dreco.p12"
+          security import "$RUNNER_TEMP/dreco.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain"
+
+          profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          mkdir -p "$profiles"
+          for target in App Widget; do
+            if [[ "$target" == App ]]; then
+              encoded="$APP_PROFILE"
+            else
+              encoded="$WIDGET_PROFILE"
+            fi
+            profile="$RUNNER_TEMP/$target.mobileprovision"
+            metadata="$RUNNER_TEMP/$target.plist"
+            printf '%s' "$encoded" | base64 -D > "$profile"
+            security cms -D -i "$profile" > "$metadata"
+            uuid="$(/usr/libexec/PlistBuddy -c 'Print UUID' "$metadata")"
+            cp "$profile" "$profiles/$uuid.mobileprovision"
+          done
+      - name: Generate Xcode project
+        run: |
+          python3 scripts/configure_build.py
+          xcodegen generate --spec .ci-project.yml
+      - name: Build and package
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -scheme WidgetDreco -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" build
+          app="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/WidgetDreco.app"
+          widget="$app/PlugIns/DrecoWidgets.appex"
+          test -f "$widget/DrecoWidgets"
+          if [[ "$SIGNED" == true ]]; then
+            test -f "$app/embedded.mobileprovision"
+            test -f "$widget/embedded.mobileprovision"
+            codesign --verify --deep --strict "$app"
+            kind=adhoc
+          else
+            kind=unsigned
+          fi
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          ditto "$app" "$RUNNER_TEMP/ipa/Payload/WidgetDreco.app"
+          cd "$RUNNER_TEMP/ipa"
+          zip -qry "WidgetDreco-$kind.ipa" Payload
+          unzip -tq "WidgetDreco-$kind.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WidgetDreco-IPA
+          path: ${{ runner.temp }}/ipa/*.ipa
+          if-no-files-found: error

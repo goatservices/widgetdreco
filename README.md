@@ -1,0 +1,27 @@
+# WidgetDreco
+
+iOS 18 ve üzeri için SwiftUI ve WidgetKit ile geliştirilmiş küçük ve orta boy Ana Ekran widget’ı. Saat ve takvim seçenekleri ile üç renk teması var. Uygulama önizleme sunar. Her widget’ın ayarı Ana Ekrandaki **Widget’ı Düzenle** menüsünden yapılır.
+
+## Widget etiketini gizleme
+
+Uygulama ve widget uzantısının görünen paket adı için boş görünen U+2800 karakteri kullanılır. Bu yöntem uygulama ikonunun etiketini de etkileyebilir ve Küçük görünümde gerçek bir iPhone’da doğrulanmalıdır. iOS etiketi gösterirse **Düzenle → Özelleştir → Büyük** seçeneği Ana Ekran etiketlerini gizler. [Apple iPhone Kullanma Kılavuzu](https://support.apple.com/guide/iphone/iph385473442/ios)
+
+## GitHub Actions ile IPA
+
+Bu klasörün içeriğini `.github` dahil GitHub deposunun köküne gönder. Her push, **Actions → iOS IPA → Artifacts → WidgetDreco-IPA** altında imzasız IPA üretir. GitHub arşivini açınca `WidgetDreco-unsigned.ipa` çıkar. Bu dosya stok iPhone’a doğrudan kurulabilmesi için iki hedefi de kapsayan uygun imzaya ihtiyaç duyar.
+
+### Kayıtlı iPhone’a kurulabilen IPA
+
+Apple Developer hesabında ana uygulama ve widget uzantısı için iki açık App ID ve bunlara ait iki Ad Hoc profil oluştur. Hedef cihazın UDID’sini iki profile de ekle. GitHub deposunda **Settings → Secrets and variables → Actions** altında aşağıdakileri tanımla.
+
+- Depo değişkeni `IOS_BUNDLE_ID` — Apple Developer hesabına kaydettiğin ana kimlik. Uzantının kimliği ana kimlik + `.widgets`.
+- Gizli değişken `IOS_P12_BASE64` — özel anahtarını içeren Apple Distribution .p12 dosyasının Base64 içeriği.
+- Gizli değişken `IOS_P12_PASSWORD` — .p12 parolası.
+- Gizli değişken `IOS_APP_PROFILE_BASE64` — ana uygulamanın Ad Hoc .mobileprovision dosyasının Base64 içeriği.
+- Gizli değişken `IOS_WIDGET_PROFILE_BASE64` — widget uzantısının Ad Hoc .mobileprovision dosyasının Base64 içeriği.
+
+**Actions → iOS IPA → Run workflow** menüsünden imzalama seçeneğini işaretle. Başarılı çalıştırmada `WidgetDreco-adhoc.ipa` oluşur. Gizli dosyaları depoya ekleme.
+
+## Mac’te Xcode ile açma
+
+`brew install xcodegen` ve proje kökünde `xcodegen generate` komutlarını çalıştır. `WidgetDreco.xcodeproj` dosyasını açıp iPhone simülatöründe uygulamayı başlat.

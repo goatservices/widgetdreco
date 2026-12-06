@@ -1,0 +1,76 @@
+{
+  "name": "WidgetDreco",
+  "options": {
+    "deploymentTarget": {
+      "iOS": "18.0"
+    }
+  },
+  "settings": {
+    "base": {
+      "SWIFT_VERSION": "5.0",
+      "MARKETING_VERSION": "1.0",
+      "CURRENT_PROJECT_VERSION": "1",
+      "TARGETED_DEVICE_FAMILY": "1"
+    }
+  },
+  "targets": {
+    "WidgetDreco": {
+      "type": "application",
+      "platform": "iOS",
+      "sources": [
+        "App",
+        "Shared"
+      ],
+      "dependencies": [
+        {
+          "target": "DrecoWidgets",
+          "embed": true
+        }
+      ],
+      "settings": {
+        "base": {
+          "PRODUCT_BUNDLE_IDENTIFIER": "com.widgetdreco.app",
+          "GENERATE_INFOPLIST_FILE": "YES",
+          "INFOPLIST_KEY_CFBundleDisplayName": "\u2800",
+          "INFOPLIST_KEY_UILaunchScreen_Generation": "YES"
+        }
+      }
+    },
+    "DrecoWidgets": {
+      "type": "app-extension",
+      "platform": "iOS",
+      "sources": [
+        "Widget",
+        "Shared"
+      ],
+      "info": {
+        "path": "Widget/Info.plist",
+        "properties": {
+          "CFBundleDisplayName": "\u2800",
+          "NSExtension": {
+            "NSExtensionPointIdentifier": "com.apple.widgetkit-extension"
+          }
+        }
+      },
+      "settings": {
+        "base": {
+          "PRODUCT_BUNDLE_IDENTIFIER": "com.widgetdreco.app.widgets",
+          "SKIP_INSTALL": "YES",
+          "APPLICATION_EXTENSION_API_ONLY": "YES"
+        }
+      }
+    }
+  },
+  "schemes": {
+    "WidgetDreco": {
+      "build": {
+        "targets": {
+          "WidgetDreco": "all"
+        }
+      },
+      "archive": {
+        "config": "Release"
+      }
+    }
+  }
+}
