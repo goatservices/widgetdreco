@@ -2,42 +2,6 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-struct SavedPhoto: AppEntity {
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Fotoğraf tasarımı"
-    static let defaultQuery = SavedPhotoQuery()
-
-    let id: UUID
-    let name: String
-
-    var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(title: "\(name)")
-    }
-}
-
-struct SavedPhotoQuery: EntityQuery {
-    func entities(for identifiers: [UUID]) async throws -> [SavedPhoto] {
-        identifiers.compactMap { id in
-            PhotoLibrary.shared?.read(id).map { SavedPhoto(id: $0.id, name: $0.name) }
-        }
-    }
-
-    func suggestedEntities() async throws -> [SavedPhoto] {
-        (try? PhotoLibrary.shared?.list())?.map { SavedPhoto(id: $0.id, name: $0.name) } ?? []
-    }
-
-    func defaultResult() async -> SavedPhoto? {
-        try? await suggestedEntities().first
-    }
-}
-
-struct PhotoConfiguration: WidgetConfigurationIntent {
-    static let title: LocalizedStringResource = "Fotoğraf seç"
-    static let description = IntentDescription("Dreco’da kaydettiğin bir tasarımı göster.")
-
-    @Parameter(title: "Tasarım")
-    var design: SavedPhoto?
-}
-
 struct PhotoEntry: TimelineEntry {
     let date: Date
     let design: PhotoDesign?
@@ -57,10 +21,10 @@ struct PhotoProvider: AppIntentTimelineProvider {
     }
 
     private func entry(for configuration: PhotoConfiguration) -> PhotoEntry {
-        if let id = configuration.design?.id {
+        if let id = configuration.design?.id, id != SavedPhoto.automatic.id {
             return PhotoEntry(date: .now, design: PhotoLibrary.shared?.read(id))
         }
-        return PhotoEntry(date: .now, design: (try? PhotoLibrary.shared?.list())?.first)
+        return PhotoEntry(date: .now, design: PhotoLibrary.shared?.latest())
     }
 }
 

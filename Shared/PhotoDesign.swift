@@ -45,16 +45,42 @@ struct PhotoLibrary {
     }
 
     func list() throws -> [PhotoDesign] {
-        guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
-        let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-        return files.filter { $0.pathExtension == "plist" }
-            .compactMap { try? PropertyListDecoder().decode(PhotoDesign.self, from: Data(contentsOf: $0)) }
+        try files().compactMap(decode)
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    func read(_ id: UUID) -> PhotoDesign? {
-        guard let data = try? Data(contentsOf: file(for: id)) else { return nil }
+    func selections() throws -> [SavedPhoto] {
+        try files().compactMap { url in
+            decode(url).map { SavedPhoto(id: $0.id, name: $0.name) }
+        }
+        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    func latest() -> PhotoDesign? {
+        let dated = (try? files(keys: [.contentModificationDateKey]))?.map { url in
+            let date = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+            return (url, date ?? .distantPast)
+        } ?? []
+        let sorted = dated.sorted { $0.1 == $1.1 ? $0.0.lastPathComponent < $1.0.lastPathComponent : $0.1 > $1.1 }
+        for (url, _) in sorted {
+            if let design = decode(url) { return design }
+        }
+        return nil
+    }
+
+    private func files(keys: [URLResourceKey] = []) throws -> [URL] {
+        guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
+        return try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: keys)
+            .filter { $0.pathExtension == "plist" }
+    }
+
+    private func decode(_ url: URL) -> PhotoDesign? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
         return try? PropertyListDecoder().decode(PhotoDesign.self, from: data)
+    }
+
+    func read(_ id: UUID) -> PhotoDesign? {
+        decode(file(for: id))
     }
 
     func save(_ design: PhotoDesign) throws {
