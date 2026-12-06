@@ -12,7 +12,7 @@ Bu klasörün içeriğini `.github` dahil GitHub deposunun köküne gönder. Her
 
 ### Kayıtlı iPhone’a kurulabilen IPA
 
-Apple Developer hesabında ana uygulama ve widget uzantısı için iki açık App ID ve bunlara ait iki Ad Hoc profil oluştur. Hedef cihazın UDID’sini iki profile de ekle. Apple Developer’da `group.<IOS_BUNDLE_ID>` App Group kimliğini oluştur, iki App ID’de de App Groups özelliğini açıp bu grubu ekle ve iki profili yeniden oluştur. Fotoğraf widget’ının kayıtlara erişebilmesi için kurulum sırasında bu App Group yetkisi iki hedefin imzasında da bulunmalı. GitHub deposunda **Settings → Secrets and variables → Actions** altında aşağıdakileri tanımla.
+Apple Developer hesabında ana uygulama ve widget uzantısı için iki açık App ID ve bunlara ait iki Ad Hoc profil oluştur. Hedef cihazın UDID’sini iki profile de ekle. Apple Developer’da `group.<IOS_BUNDLE_ID>` App Group kimliğini oluştur, iki App ID’de de App Groups özelliğini açıp bu grubu ekle ve iki profili yeniden oluştur. Fotoğraf widget’ının kayıtlara erişebilmesi için bu App Group yetkisi iki hedefin imzasında da bulunmalı. Yetki olmadan tasarımlar uygulamada yerel olarak kaydedilir. Aynı uygulama kurulumu ortak gruba erişebildiğinde yerel tasarımlar widget kitaplığına taşınır. GitHub deposunda **Settings → Secrets and variables → Actions** altında aşağıdakileri tanımla.
 
 - Depo değişkeni `IOS_BUNDLE_ID` — Apple Developer hesabına kaydettiğin ana kimlik. Uzantının kimliği ana kimlik + `.widgets`.
 - Gizli değişken `IOS_P12_BASE64` — özel anahtarını içeren Apple Distribution .p12 dosyasının Base64 içeriği.

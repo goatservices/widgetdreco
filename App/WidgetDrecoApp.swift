@@ -2,17 +2,19 @@ import ImageIO
 import PhotosUI
 import SwiftUI
 import UIKit
+import UIKit
 import WidgetKit
 
-private let accent = Color(red: 0.77, green: 0.98, blue: 0.55)
-private let surface = Color(red: 0.11, green: 0.12, blue: 0.14)
+private let accent = Color(red: 0.08, green: 0.34, blue: 0.81)
+private let surface = Color.white
+private let canvas = Color(red: 0.94, green: 0.96, blue: 0.99)
 
 @main
 struct WidgetDrecoApp: App {
     var body: some Scene {
         WindowGroup {
             StudioView()
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(.light)
                 .tint(accent)
         }
     }
@@ -23,6 +25,7 @@ private struct StudioView: View {
     @State private var draft: PhotoDesign?
     @State private var error: String?
     @State private var showingHelp = false
+    @State private var localOnly = false
 
     var body: some View {
         NavigationStack {
@@ -41,13 +44,23 @@ private struct StudioView: View {
                                 .font(.headline)
                                 .frame(maxWidth: .infinity, minHeight: 50)
                                 .background(accent, in: RoundedRectangle(cornerRadius: 15))
-                                .foregroundStyle(.black)
+                                .foregroundStyle(.white)
                         }
                         .buttonStyle(.plain)
                         .padding(.top, 12)
                     }
                     .padding(22)
                     .background(surface, in: RoundedRectangle(cornerRadius: 25))
+
+                    if localOnly {
+                        Label("Tasarımlar bu cihazda saklanıyor. Ana Ekrana aktarmak için ortak App Group imzası gerekiyor.",
+                              systemImage: "iphone")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .padding(14)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(surface, in: RoundedRectangle(cornerRadius: 14))
+                    }
 
                     Text("Tasarımlarım")
                         .font(.title2.weight(.semibold))
@@ -79,7 +92,7 @@ private struct StudioView: View {
                 }
                 .padding(22)
             }
-            .background(Color(red: 0.06, green: 0.07, blue: 0.08).ignoresSafeArea())
+            .background(canvas.ignoresSafeArea())
             .navigationTitle("Dreco")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -110,7 +123,9 @@ private struct StudioView: View {
 
     private func reload() {
         do {
-            designs = try PhotoLibrary.list()
+            let library = try PhotoLibrary.studio()
+            designs = try library.list()
+            localOnly = !library.isShared
             error = nil
         } catch {
             self.error = error.localizedDescription
@@ -125,6 +140,8 @@ private struct PhotoEditor: View {
     @State private var error: String?
     @State private var deleting = false
     @State private var wide = false
+    private enum Field: Hashable { case title, caption }
+    @FocusState private var focusedField: Field?
     @State private var importing = false
     private let saved: Bool
 
@@ -135,73 +152,114 @@ private struct PhotoEditor: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    Picker("Önizleme boyutu", selection: $wide) {
-                        Text("Küçük").tag(false)
-                        Text("Orta").tag(true)
+            editorContent
+                .navigationTitle(saved ? "Tasarımı Düzenle" : "Yeni Tasarım")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Vazgeç") { dismiss() }
                     }
-                    .pickerStyle(.segmented)
-
-                    PhotoFace(design)
-                        .frame(maxWidth: wide ? 360 : 176)
-                        .frame(height: 176)
-                        .clipShape(RoundedRectangle(cornerRadius: 24))
-                        .frame(maxWidth: .infinity)
-                        .accessibilityLabel("Widget önizlemesi")
-
-                    PhotosPicker(selection: $selection, matching: .images) {
-                        Label(design.photo.isEmpty ? "Fotoğraf Seç" : "Fotoğrafı Değiştir",
-                              systemImage: "photo.on.rectangle")
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .buttonStyle(.bordered)
-                    if importing { ProgressView("Fotoğraf hazırlanıyor") }
-
-                    VStack(alignment: .leading, spacing: 16) {
-                        TextField("Tasarım adı", text: $design.title)
-                            .textFieldStyle(.roundedBorder)
-                        TextField("Fotoğraf üzerindeki yazı", text: $design.caption)
-                            .textFieldStyle(.roundedBorder)
-                        Picker("Yerleşim", selection: $design.fill) {
-                            Text("Doldur").tag(true)
-                            Text("Sığdır").tag(false)
-                        }
-                        .pickerStyle(.segmented)
-                        Toggle("Alt kısmı karart", isOn: $design.shade)
-                    }
-                    .padding(18)
-                    .background(surface, in: RoundedRectangle(cornerRadius: 22))
-
-                    if let error {
-                        Text(error).font(.footnote).foregroundStyle(.red)
-                    }
-                    if saved {
-                        Button("Tasarımı Sil", role: .destructive) { deleting = true }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Kaydet") { save() }
+                            .fontWeight(.semibold)
+                            .disabled(design.photo.isEmpty || importing)
                     }
                 }
-                .padding(22)
-            }
-            .navigationTitle(saved ? "Tasarımı Düzenle" : "Yeni Tasarım")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Vazgeç") { dismiss() }
+                .confirmationDialog("Bu tasarım silinsin mi?", isPresented: $deleting, titleVisibility: .visible) {
+                    Button("Sil", role: .destructive) { delete() }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Kaydet") { save() }
-                        .fontWeight(.semibold)
-                        .disabled(design.photo.isEmpty || importing)
+                .task(id: selection) {
+                    guard let selection else { return }
+                    await importPhoto(selection)
                 }
-            }
-            .confirmationDialog("Bu tasarım silinsin mi?", isPresented: $deleting, titleVisibility: .visible) {
-                Button("Sil", role: .destructive) { delete() }
-            }
-            .task(id: selection) {
-                guard let selection else { return }
-                await importPhoto(selection)
+        }
+    }
+
+    private var editorContent: some View {
+        ScrollViewReader { scroll in
+            VStack(spacing: 0) {
+                HStack(spacing: 4) {
+                    sizeButton("Küçük", isWide: false, scroll: scroll)
+                    sizeButton("Orta", isWide: true, scroll: scroll)
+                }
+                .padding(4)
+                .background(canvas, in: RoundedRectangle(cornerRadius: 13))
+                .padding(.horizontal, 22)
+                .padding(.vertical, 8)
+                .background(surface)
+
+                editorScrollView
             }
         }
+    }
+
+    private var editorScrollView: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                PhotoFace(design)
+                    .frame(maxWidth: wide ? 360 : 176)
+                    .frame(height: 176)
+                    .clipShape(RoundedRectangle(cornerRadius: 24))
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel("Widget önizlemesi")
+                    .id("photo-preview")
+
+                PhotosPicker(selection: $selection, matching: .images) {
+                    Label(design.photo.isEmpty ? "Fotoğraf Seç" : "Fotoğrafı Değiştir",
+                          systemImage: "photo.on.rectangle")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.bordered)
+                if importing { ProgressView("Fotoğraf hazırlanıyor") }
+
+                VStack(alignment: .leading, spacing: 16) {
+                    VStack(spacing: 10) {
+                        TextField("Tasarım adı", text: $design.title)
+                            .focused($focusedField, equals: .title)
+                        TextField("Fotoğraf üzerindeki yazı", text: $design.caption)
+                            .focused($focusedField, equals: .caption)
+                    }
+                    .textFieldStyle(.roundedBorder)
+                    Picker("Yerleşim", selection: $design.fill) {
+                        Text("Doldur").tag(true)
+                        Text("Sığdır").tag(false)
+                    }
+                    .pickerStyle(.segmented)
+                    Toggle("Alt kısmı karart", isOn: $design.shade)
+                }
+                .padding(18)
+                .background(surface, in: RoundedRectangle(cornerRadius: 22))
+
+                if let error {
+                    Text(error).font(.footnote).foregroundStyle(.red)
+                }
+                if saved {
+                    Button("Tasarımı Sil", role: .destructive) { deleting = true }
+                }
+            }
+            .padding(22)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(canvas.ignoresSafeArea())
+    }
+
+    private func sizeButton(_ title: String, isWide: Bool, scroll: ScrollViewProxy) -> some View {
+        let selected = wide == isWide
+        return Button {
+            focusedField = nil
+            withAnimation(.easeInOut(duration: 0.2)) {
+                wide = isWide
+                scroll.scrollTo("photo-preview", anchor: .top)
+            }
+        } label: {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(selected ? Color.white : accent)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(selected ? accent : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func importPhoto(_ item: PhotosPickerItem) async {
@@ -229,8 +287,9 @@ private struct PhotoEditor: View {
 
     private func save() {
         do {
-            try PhotoLibrary.save(design)
-            WidgetCenter.shared.reloadTimelines(ofKind: "DrecoPhoto")
+            let library = try PhotoLibrary.studio()
+            try library.save(design)
+            if library.isShared { WidgetCenter.shared.reloadTimelines(ofKind: "DrecoPhoto") }
             dismiss()
         } catch {
             self.error = error.localizedDescription
@@ -239,8 +298,9 @@ private struct PhotoEditor: View {
 
     private func delete() {
         do {
-            try PhotoLibrary.delete(design.id)
-            WidgetCenter.shared.reloadTimelines(ofKind: "DrecoPhoto")
+            let library = try PhotoLibrary.studio()
+            try library.delete(design.id)
+            if library.isShared { WidgetCenter.shared.reloadTimelines(ofKind: "DrecoPhoto") }
             dismiss()
         } catch {
             self.error = error.localizedDescription

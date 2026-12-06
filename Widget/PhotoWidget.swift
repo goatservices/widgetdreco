@@ -17,12 +17,12 @@ struct SavedPhoto: AppEntity {
 struct SavedPhotoQuery: EntityQuery {
     func entities(for identifiers: [UUID]) async throws -> [SavedPhoto] {
         identifiers.compactMap { id in
-            PhotoLibrary.read(id).map { SavedPhoto(id: $0.id, name: $0.name) }
+            PhotoLibrary.shared?.read(id).map { SavedPhoto(id: $0.id, name: $0.name) }
         }
     }
 
     func suggestedEntities() async throws -> [SavedPhoto] {
-        (try? PhotoLibrary.list())?.map { SavedPhoto(id: $0.id, name: $0.name) } ?? []
+        (try? PhotoLibrary.shared?.list())?.map { SavedPhoto(id: $0.id, name: $0.name) } ?? []
     }
 
     func defaultResult() async -> SavedPhoto? {
@@ -58,9 +58,9 @@ struct PhotoProvider: AppIntentTimelineProvider {
 
     private func entry(for configuration: PhotoConfiguration) -> PhotoEntry {
         if let id = configuration.design?.id {
-            return PhotoEntry(date: .now, design: PhotoLibrary.read(id))
+            return PhotoEntry(date: .now, design: PhotoLibrary.shared?.read(id))
         }
-        return PhotoEntry(date: .now, design: (try? PhotoLibrary.list())?.first)
+        return PhotoEntry(date: .now, design: (try? PhotoLibrary.shared?.list())?.first)
     }
 }
 

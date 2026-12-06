@@ -14,51 +14,62 @@ struct PhotoDesign: Codable, Identifiable {
     }
 }
 
-enum PhotoLibrary {
-    private static func directory() throws -> URL {
+struct PhotoLibrary {
+    let directory: URL
+    let isShared: Bool
+
+    static var shared: Self? {
         guard let group = Bundle.main.object(forInfoDictionaryKey: "DrecoAppGroup") as? String,
               let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else {
-            throw LibraryError.unavailable
+            return nil
         }
-        return container.appendingPathComponent("PhotoWidgets", isDirectory: true)
+        return Self(directory: container.appendingPathComponent("PhotoWidgets", isDirectory: true), isShared: true)
     }
 
-    static func list() throws -> [PhotoDesign] {
-        let folder = try directory()
-        guard FileManager.default.fileExists(atPath: folder.path) else { return [] }
-        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+    static func studio() throws -> Self {
+        let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                                  appropriateFor: nil, create: true)
+        let local = Self(directory: support.appendingPathComponent("PhotoWidgets", isDirectory: true),
+                         isShared: false)
+        guard let shared,
+              (try? FileManager.default.createDirectory(at: shared.directory,
+                                                        withIntermediateDirectories: true)) != nil else {
+            return local
+        }
+
+        for design in try local.list() {
+            try shared.save(design)
+            try local.delete(design.id)
+        }
+        return shared
+    }
+
+    func list() throws -> [PhotoDesign] {
+        guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
+        let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         return files.filter { $0.pathExtension == "plist" }
             .compactMap { try? PropertyListDecoder().decode(PhotoDesign.self, from: Data(contentsOf: $0)) }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    static func read(_ id: UUID) -> PhotoDesign? {
-        guard let folder = try? directory() else { return nil }
-        let url = folder.appendingPathComponent(id.uuidString).appendingPathExtension("plist")
-        guard let data = try? Data(contentsOf: url) else { return nil }
+    func read(_ id: UUID) -> PhotoDesign? {
+        guard let data = try? Data(contentsOf: file(for: id)) else { return nil }
         return try? PropertyListDecoder().decode(PhotoDesign.self, from: data)
     }
 
-    static func save(_ design: PhotoDesign) throws {
-        let folder = try directory()
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    func save(_ design: PhotoDesign) throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary
-        let url = folder.appendingPathComponent(design.id.uuidString).appendingPathExtension("plist")
-        try encoder.encode(design).write(to: url, options: .atomic)
+        try encoder.encode(design).write(to: file(for: design.id), options: .atomic)
     }
 
-    static func delete(_ id: UUID) throws {
-        let url = try directory().appendingPathComponent(id.uuidString).appendingPathExtension("plist")
-        try FileManager.default.removeItem(at: url)
+    func delete(_ id: UUID) throws {
+        try FileManager.default.removeItem(at: file(for: id))
     }
 
-    enum LibraryError: LocalizedError {
-        case unavailable
-
-        var errorDescription: String? {
-            "Fotoğraf paylaşımı açılamadı. Uygulama ve widget aynı App Group ile imzalanmalı."
-        }
+    private func file(for id: UUID) -> URL {
+        directory.appendingPathComponent(id.uuidString).appendingPathExtension("plist")
     }
 }
 
