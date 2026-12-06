@@ -57,15 +57,18 @@ struct PhotoLibrary {
     }
 
     func latest() -> PhotoDesign? {
-        let dated = (try? files(keys: [.contentModificationDateKey]))?.map { url in
-            let date = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-            return (url, date ?? .distantPast)
-        } ?? []
-        let sorted = dated.sorted { $0.1 == $1.1 ? $0.0.lastPathComponent < $1.0.lastPathComponent : $0.1 > $1.1 }
-        for (url, _) in sorted {
-            if let design = decode(url) { return design }
+        let urls = (try? files(keys: [.contentModificationDateKey])) ?? []
+        var latestDesign: PhotoDesign?
+        var latestDate = Date.distantPast
+        for url in urls.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+            let values = try? url.resourceValues(forKeys: [.contentModificationDateKey])
+            let date = values?.contentModificationDate ?? .distantPast
+            if latestDesign == nil || date > latestDate, let design = decode(url) {
+                latestDesign = design
+                latestDate = date
+            }
         }
-        return nil
+        return latestDesign
     }
 
     private func files(keys: [URLResourceKey] = []) throws -> [URL] {
