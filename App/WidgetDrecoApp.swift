@@ -3,19 +3,40 @@ import PhotosUI
 import SwiftUI
 import UIKit
 import UIKit
+import UIKit
+import UIKit
+import UIKit
 import WidgetKit
 
-private let accent = Color(red: 0.08, green: 0.34, blue: 0.81)
-private let surface = Color.white
-private let canvas = Color(red: 0.94, green: 0.96, blue: 0.99)
+private enum StudioPalette {
+    static let canvas = Color(red: 0.035, green: 0.039, blue: 0.047)
+    static let surface = Color(red: 0.067, green: 0.071, blue: 0.086)
+    static let text = Color(red: 0.92, green: 0.93, blue: 0.96)
+    static let secondary = Color(red: 0.60, green: 0.62, blue: 0.69)
+    static let accent = Color(red: 0.74, green: 0.72, blue: 0.96)
+}
+
+private struct StudioPanel: ViewModifier {
+    var radius: CGFloat = 22
+
+    func body(content: Content) -> some View {
+        content
+            .background(StudioPalette.surface, in: RoundedRectangle(cornerRadius: radius))
+            .overlay {
+                RoundedRectangle(cornerRadius: radius)
+                    .strokeBorder(.white.opacity(0.07))
+                    .allowsHitTesting(false)
+            }
+    }
+}
 
 @main
 struct WidgetDrecoApp: App {
     var body: some Scene {
         WindowGroup {
             StudioView()
-                .preferredColorScheme(.light)
-                .tint(accent)
+                .preferredColorScheme(.dark)
+                .tint(StudioPalette.accent)
         }
     }
 }
@@ -31,43 +52,57 @@ private struct StudioView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    VStack(alignment: .leading, spacing: 9) {
-                        Text("Widget Stüdyosu")
-                            .font(.system(size: 40, weight: .semibold, design: .rounded))
-                            .accessibilityAddTraits(.isHeader)
-                        Text("Fotoğraflarından Ana Ekran widget’ları oluştur.")
-                            .foregroundStyle(.secondary)
+                    VStack(spacing: 15) {
                         Button {
                             draft = PhotoDesign()
                         } label: {
-                            Label("Yeni fotoğraf widget’ı", systemImage: "plus")
-                                .font(.headline)
-                                .frame(maxWidth: .infinity, minHeight: 50)
-                                .background(accent, in: RoundedRectangle(cornerRadius: 15))
-                                .foregroundStyle(.white)
+                            ZStack {
+                                Circle()
+                                    .fill(RadialGradient(colors: [StudioPalette.accent.opacity(0.16), .clear],
+                                                         center: .center, startRadius: 6, endRadius: 57))
+                                Circle().strokeBorder(StudioPalette.accent.opacity(0.14)).padding(4)
+                                Circle().strokeBorder(StudioPalette.accent.opacity(0.29)).padding(14)
+                                Circle().fill(.white.opacity(0.055)).padding(21)
+                                Image(systemName: "photo.badge.plus")
+                                    .font(.system(size: 31, weight: .light))
+                                    .foregroundStyle(StudioPalette.accent)
+                            }
+                            .frame(width: 108, height: 108)
+                            .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
-                        .padding(.top, 12)
+                        .accessibilityLabel("Yeni fotoğraf widget’ı")
+
+                        Text("Widget Stüdyosu")
+                            .font(.system(.title2, design: .rounded, weight: .semibold))
+                            .foregroundStyle(StudioPalette.text)
+                            .accessibilityAddTraits(.isHeader)
+                        Text("Fotoğraflarından Ana Ekran widget’ları oluştur.")
+                            .font(.subheadline)
+                            .foregroundStyle(StudioPalette.secondary)
+                            .multilineTextAlignment(.center)
                     }
-                    .padding(22)
-                    .background(surface, in: RoundedRectangle(cornerRadius: 25))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
+                    .padding(.horizontal, 18)
+                    .modifier(StudioPanel())
 
                     if localOnly {
                         Label("Tasarımlar bu cihazda saklanıyor. Ana Ekrana aktarmak için ortak App Group imzası gerekiyor.",
                               systemImage: "iphone")
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(StudioPalette.secondary)
                             .padding(14)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(surface, in: RoundedRectangle(cornerRadius: 14))
+                            .modifier(StudioPanel(radius: 14))
                     }
 
                     Text("Tasarımlarım")
-                        .font(.title2.weight(.semibold))
+                        .font(.system(.title2, design: .rounded, weight: .semibold))
                         .accessibilityAddTraits(.isHeader)
                     if designs.isEmpty {
                         Text("Kaydettiğin fotoğraf tasarımları burada görünür.")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(StudioPalette.secondary)
                     } else {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 14)], spacing: 16) {
                             ForEach(designs) { design in
@@ -84,6 +119,8 @@ private struct StudioView: View {
                                             .lineLimit(1)
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(8)
+                                    .modifier(StudioPanel(radius: 20))
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -92,7 +129,7 @@ private struct StudioView: View {
                 }
                 .padding(22)
             }
-            .background(canvas.ignoresSafeArea())
+            .background(StudioPalette.canvas.ignoresSafeArea())
             .navigationTitle("Dreco")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -183,10 +220,10 @@ private struct PhotoEditor: View {
                     sizeButton("Orta", isWide: true, scroll: scroll)
                 }
                 .padding(4)
-                .background(canvas, in: RoundedRectangle(cornerRadius: 13))
+                .modifier(StudioPanel(radius: 13))
                 .padding(.horizontal, 22)
                 .padding(.vertical, 8)
-                .background(surface)
+                .background(StudioPalette.canvas)
 
                 editorScrollView
             }
@@ -228,7 +265,7 @@ private struct PhotoEditor: View {
                     Toggle("Alt kısmı karart", isOn: $design.shade)
                 }
                 .padding(18)
-                .background(surface, in: RoundedRectangle(cornerRadius: 22))
+                .modifier(StudioPanel())
 
                 if let error {
                     Text(error).font(.footnote).foregroundStyle(.red)
@@ -240,7 +277,7 @@ private struct PhotoEditor: View {
             .padding(22)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(canvas.ignoresSafeArea())
+        .background(StudioPalette.canvas.ignoresSafeArea())
     }
 
     private func sizeButton(_ title: String, isWide: Bool, scroll: ScrollViewProxy) -> some View {
@@ -254,9 +291,9 @@ private struct PhotoEditor: View {
         } label: {
             Text(title)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(selected ? Color.white : accent)
+                .foregroundStyle(selected ? StudioPalette.accent : StudioPalette.secondary)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(selected ? accent : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+                .background(selected ? StudioPalette.accent.opacity(0.15) : Color.clear, in: RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
