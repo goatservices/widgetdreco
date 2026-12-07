@@ -1,5 +1,6 @@
 import SwiftUI
 import WidgetKit
+import UniformTypeIdentifiers
 
 @main
 struct WidgetDrecoApp: App {
@@ -22,11 +23,13 @@ private struct StudioView: View {
     @State private var search = ""
     @State private var homeWidgetCount: Int?
 
-    @AppStorage("galleryNames") private var galleryNames = true
     @AppStorage("defaultSize") private var defaultSize = PhotoSize.small
     @AppStorage("defaultFilter") private var defaultFilter = PhotoFilter.original
     @AppStorage("defaultFill") private var defaultFill = true
     @State private var iconName = UIApplication.shared.alternateIconName
+    @State private var exporting = false
+    @State private var importing = false
+    @State private var backupMessage: String?
     @State private var iconError: String?
 
     private var homeWidgetSummary: String {
@@ -70,7 +73,7 @@ private struct StudioView: View {
                                                             .overlay { PhotoFace(design) }
                                                             .clipShape(RoundedRectangle(cornerRadius: 18))
                                                             .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(.white.opacity(0.14)) }
-                                                        if galleryNames { Text(design.name).font(.caption.weight(.semibold)).lineLimit(2) }
+                                                        Text(design.name).font(.caption.weight(.semibold)).lineLimit(2)
                                                     }
                                                 }
                                                 .buttonStyle(.plain)
@@ -114,13 +117,9 @@ private struct StudioView: View {
                 List {
                     Section {
                         NavigationLink {
-                            Form { Toggle("Galeride widget adlarını göster", isOn: $galleryNames) }
-                                .navigationTitle("Genel")
-                        } label: { Label("Genel", systemImage: "gearshape") }
-                        NavigationLink {
                             List {
-                                ForEach(["Orijinal", "Gümüş"], id: \.self) { title in
-                                    let name: String? = title == "Orijinal" ? nil : "Silver"
+                                ForEach(["Cam", "Buz mavisi", "Klasik mavi"], id: \.self) { title in
+                                    let name: String? = title == "Cam" ? nil : title == "Buz mavisi" ? "Silver" : "Classic"
                                     Button {
                                         UIApplication.shared.setAlternateIconName(name) { failure in
                                             DispatchQueue.main.async {
@@ -130,6 +129,8 @@ private struct StudioView: View {
                                         }
                                     } label: {
                                         HStack {
+                                            Image("Preview" + (name ?? "AppIcon")).resizable().frame(width: 56, height: 56)
+                                                .clipShape(RoundedRectangle(cornerRadius: 13)).accessibilityHidden(true)
                                             Text(title)
                                             Spacer()
                                             if iconName == name { Image(systemName: "checkmark") }
@@ -165,6 +166,12 @@ private struct StudioView: View {
                             Label(homeWidgetSummary, systemImage: "questionmark.circle")
                         }
                     }
+                    Section("Yedekleme") {
+                        Button { exporting = true } label: { Label("Widget’ları dışa aktar", systemImage: "square.and.arrow.up") }
+                            .disabled(designs.isEmpty)
+                        Button { importing = true } label: { Label("Yedekten içe aktar", systemImage: "square.and.arrow.down") }
+                        if let backupMessage { Text(backupMessage).font(.footnote) }
+                    }
                     if localOnly {
                         Text("Tasarımlar bu cihazda saklanıyor. Ana Ekrana aktarmak için ortak App Group imzası gerekiyor.")
                             .font(.footnote)
@@ -183,6 +190,33 @@ private struct StudioView: View {
                 let count = try? result.get().filter { $0.kind == "DrecoPhoto" }.count
                 DispatchQueue.main.async { homeWidgetCount = count }
             }
+        }
+        .fileExporter(isPresented: $exporting, document: WidgetBackup(items: designs), contentType: .json, defaultFilename: "Dreco-widgetlar") { result in
+            switch result {
+            case .success: backupMessage = "Yedek kaydedildi."
+            case .failure(let failure): backupMessage = failure.localizedDescription
+            }
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+            do {
+                let url = try result.get()
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                let library = try PhotoLibrary.studio()
+                let items = try JSONDecoder().decode([PhotoDesign].self, from: Data(contentsOf: url))
+                guard items.allSatisfy({ UIImage(data: $0.photo) != nil }) else { throw CocoaError(.fileReadCorruptFile) }
+                var existing = Set(try library.list().map(\.id))
+                var added = 0
+                defer {
+                    reload()
+                    if added > 0 { WidgetCenter.shared.reloadTimelines(ofKind: "DrecoPhoto") }
+                }
+                for item in items where existing.insert(item.id).inserted {
+                    try library.save(item)
+                    added += 1
+                }
+                backupMessage = "\(added) widget eklendi. Zaten kayıtlı olanlar atlandı."
+            } catch { backupMessage = error.localizedDescription }
         }
         .sheet(item: $draft, onDismiss: reload) { design in
             PhotoEditor(design: design, saved: designs.contains { $0.id == design.id })
@@ -241,5 +275,21 @@ private struct StudioGuide: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+private struct WidgetBackup: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+    let items: [PhotoDesign]
+
+    init(items: [PhotoDesign]) { self.items = items }
+
+    init(configuration: ReadConfiguration) throws {
+        guard let data = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
+        items = try JSONDecoder().decode([PhotoDesign].self, from: data)
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: try JSONEncoder().encode(items))
     }
 }
