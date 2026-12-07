@@ -13,6 +13,7 @@ struct PhotoEditor: View {
     @State private var tool = Tool.photo
     @FocusState private var focusedField: Field?
     @State private var importing = false
+    @State private var pinchStart: CGFloat?
     @State private var origin: CGPoint?
     @State private var picking = false
     private let saved: Bool
@@ -97,9 +98,6 @@ struct PhotoEditor: View {
                             Text("Sığdır").tag(false)
                         }
                         .pickerStyle(.segmented)
-                        Text("Yakınlaştırma")
-                        Slider(value: Binding(get: { design.zoom ?? 1 }, set: { design.zoom = $0 }), in: 1...3)
-                            .accessibilityLabel("Yakınlaştırma")
                         Toggle("Alt kısmı karart", isOn: $design.shade)
                     }
                     .padding(.horizontal, 4)
@@ -169,6 +167,13 @@ struct PhotoEditor: View {
                                     if range.height > 0.5 { design.cropY = min(1, max(-1, start.y + value.translation.height / range.height)) }
                                 }
                                 .onEnded { _ in origin = nil }, including: design.photo.isEmpty ? .none : .all)
+                            .simultaneousGesture(MagnifyGesture()
+                                .onChanged { value in
+                                    let start = pinchStart ?? design.zoom ?? 1
+                                    pinchStart = start
+                                    design.zoom = min(3, max(1, start * value.magnification))
+                                }
+                                .onEnded { _ in pinchStart = nil }, including: design.photo.isEmpty ? .none : .all)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
                     }

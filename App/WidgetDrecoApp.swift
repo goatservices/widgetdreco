@@ -1,5 +1,6 @@
 import SwiftUI
 import WidgetKit
+import WebKit
 import UniformTypeIdentifiers
 
 @main
@@ -18,6 +19,7 @@ private struct StudioView: View {
     @State private var designs: [PhotoDesign] = []
     @State private var draft: PhotoDesign?
     @State private var error: String?
+    @State private var showingPlayer = false
     @State private var showingHelp = false
     @State private var localOnly = false
     @State private var search = ""
@@ -101,7 +103,7 @@ private struct StudioView: View {
                 .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Ad veya yazıya göre ara")
                 .toolbar {
                     ToolbarItem(placement: .principal) {
-                        Link("by player for players", destination: URL(string: "https://nolur.com")!).font(.custom("SnellRoundhand", size: 18, relativeTo: .footnote))
+                        Button("by player for players") { showingPlayer = true }.font(.custom("SnellRoundhand", size: 18, relativeTo: .footnote))
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Yeni tasarım", systemImage: "plus") { draft = PhotoDesign() }
@@ -216,6 +218,16 @@ private struct StudioView: View {
             PhotoEditor(design: design, saved: designs.contains { $0.id == design.id })
                 .presentationDragIndicator(.visible)
         }
+        .fullScreenCover(isPresented: $showingPlayer) {
+            ZStack(alignment: .topTrailing) {
+                PlayerPage().ignoresSafeArea()
+                Button("Kapat", systemImage: "xmark.circle.fill") { showingPlayer = false }
+                    .labelStyle(.iconOnly)
+                    .font(.title)
+                    .padding()
+            }
+            .background(.black)
+        }
         .sheet(isPresented: $showingHelp) {
             StudioGuide()
         }
@@ -286,4 +298,19 @@ private struct WidgetBackup: FileDocument {
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
         FileWrapper(regularFileWithContents: try JSONEncoder().encode(items))
     }
+}
+
+private struct PlayerPage: UIViewRepresentable {
+    func makeUIView(context: Context) -> WKWebView {
+        let configuration = WKWebViewConfiguration()
+        configuration.allowsInlineMediaPlayback = true
+        configuration.mediaTypesRequiringUserActionForPlayback = []
+        let view = WKWebView(frame: .zero, configuration: configuration)
+        view.isOpaque = false
+        view.backgroundColor = .black
+        view.load(URLRequest(url: URL(string: "https://rolexinho7.github.io/dreco-player/")!))
+        return view
+    }
+
+    func updateUIView(_ view: WKWebView, context: Context) {}
 }
