@@ -161,6 +161,7 @@ struct PhotoEditor: View {
                             .foregroundStyle(tool == item ? Color.black : Color.white)
                             .frame(maxWidth: .infinity, minHeight: 48)
                             .background(tool == item ? Color.white : Color.clear, in: Capsule())
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(item.rawValue)
