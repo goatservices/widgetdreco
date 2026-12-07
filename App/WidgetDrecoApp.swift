@@ -37,7 +37,11 @@ private struct StudioView: View {
                             EmptyPrint()
                                 .aspectRatio(1.55, contentMode: .fit)
                                 .clipShape(RoundedRectangle(cornerRadius: 30))
-                                .overlay { RoundedRectangle(cornerRadius: 30).strokeBorder(.white.opacity(0.15)) }
+                                .overlay(alignment: .bottomLeading) {
+                                    Button("Yeni tasarım", systemImage: "plus") { draft = PhotoDesign() }
+                                        .studioButton()
+                                        .padding(16)
+                                }
                             Text("İlk fotoğraf widget’ın")
                                 .font(.title2.weight(.semibold))
                             Text("Bir fotoğraf seç, kadrajını ayarla ve Ana Ekranına ekle.")
@@ -56,21 +60,24 @@ private struct StudioView: View {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 260 : 144),
                                                      spacing: 14)], alignment: .leading, spacing: 22) {
                             ForEach(designs) { design in
-                                Button { draft = design } label: {
-                                    VStack(alignment: .leading, spacing: 9) {
-                                        PhotoFace(design)
-                                            .aspectRatio(1, contentMode: .fit)
-                                            .clipShape(RoundedRectangle(cornerRadius: 24))
-                                            .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(.white.opacity(0.18)) }
-                                            .accessibilityHidden(true)
-                                        Text(design.name)
-                                            .font(.subheadline.weight(.medium))
-                                            .lineLimit(2)
-                                    }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                VStack(alignment: .leading, spacing: 8) {
+                                    PhotoFace(design)
+                                        .aspectRatio(1, contentMode: .fit)
+                                        .clipShape(RoundedRectangle(cornerRadius: 24))
+                                        .accessibilityHidden(true)
+                                        .onTapGesture { draft = design }
+                                        .overlay(alignment: .bottomTrailing) {
+                                            Button("Düzenle", systemImage: "pencil") { draft = design }
+                                                .labelStyle(.iconOnly)
+                                                .studioButton()
+                                                .accessibilityLabel("\(design.name) tasarımını düzenle")
+                                                .padding(8)
+                                        }
+                                    Text(design.name)
+                                        .font(.subheadline.weight(.medium))
+                                        .lineLimit(2)
+                                        .onTapGesture { draft = design }
                                 }
-                                .buttonStyle(.plain)
-                                .accessibilityHint("Tasarımı düzenler")
                             }
                         }
                     }
@@ -82,6 +89,11 @@ private struct StudioView: View {
             .background(Color.black.ignoresSafeArea())
             .navigationTitle("Stüdyo")
             .toolbar {
+                if !designs.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Yeni tasarım", systemImage: "plus") { draft = PhotoDesign() }
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button("Yeni tasarım", systemImage: "plus") { draft = PhotoDesign() }
@@ -91,17 +103,6 @@ private struct StudioView: View {
                     }
                     .accessibilityLabel("Stüdyo menüsü")
                 }
-            }
-            .safeAreaInset(edge: .bottom) {
-                Button { draft = PhotoDesign() } label: {
-                    Label("Yeni tasarım", systemImage: "plus")
-                        .font(.headline)
-                        .padding(.horizontal, 28)
-                        .frame(minHeight: 54)
-                        .studioGlass(radius: 32, interactive: true)
-                }
-                .buttonStyle(.plain)
-                .padding(.vertical, 8)
             }
         }
         .task { reload() }
@@ -138,7 +139,6 @@ private struct StudioGuide: View {
                 }
                 .padding(22)
             }
-            .background(Color.black.ignoresSafeArea())
             .navigationTitle("Ana Ekrana ekleme")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -155,7 +155,7 @@ private struct StudioGuide: View {
         HStack(alignment: .top, spacing: 16) {
             Image(systemName: icon)
                 .frame(width: 44, height: 44)
-                .studioGlass(radius: 16)
+                .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 5) {
                 Text(title).font(.headline)

@@ -2,36 +2,14 @@ import SwiftUI
 
 extension View {
     @ViewBuilder
-    func studioGlass(radius: CGFloat, interactive: Bool = false) -> some View {
-        modifier(StudioGlass(radius: radius, interactive: interactive))
-    }
-}
-
-private struct StudioGlass: ViewModifier {
-    @Environment(\.accessibilityReduceTransparency) private var opaque
-    let radius: CGFloat
-    let interactive: Bool
-
-    func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius)
-        if opaque {
-            content
-                .background(Color(white: 0.14), in: shape)
-                .overlay { shape.strokeBorder(.white.opacity(0.28)).allowsHitTesting(false) }
-        } else if #available(iOS 26.0, *) {
-            content.glassEffect(.regular.interactive(interactive), in: shape)
+    func studioButton() -> some View {
+        if #available(iOS 26.0, *) {
+            self.buttonStyle(.glass).controlSize(.large)
         } else {
-            content
-                .background(.thinMaterial, in: shape)
-                .overlay {
-                    shape.strokeBorder(.linearGradient(colors: [.white.opacity(0.3), .white.opacity(0.08)],
-                                                       startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .allowsHitTesting(false)
-                }
+            self.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
         }
     }
 }
-
 struct EmptyPrint: View {
     var body: some View {
         Canvas { context, size in
