@@ -75,6 +75,9 @@ struct PhotoDesign: Codable, Identifiable {
     var caption = ""
     var fill = true
     var shade = false
+    var cropX: CGFloat?
+    var cropY: CGFloat?
+    var zoom: CGFloat?
     var photo = Data()
     var previewSize: PhotoSize?
     var captionPosition: CaptionPosition?
@@ -176,6 +179,8 @@ struct PhotoLibrary {
 
 struct PhotoFace: View {
     @Environment(\.widgetRenderingMode) private var renderingMode
+    let crop: CGPoint
+    let zoom: CGFloat
     let image: UIImage?
     let caption: String
     let fill: Bool
@@ -185,6 +190,8 @@ struct PhotoFace: View {
     let captionSize: CaptionSize
 
     init(_ design: PhotoDesign) {
+        crop = CGPoint(x: min(1, max(-1, design.cropX ?? 0)), y: min(1, max(-1, design.cropY ?? 0)))
+        zoom = min(3, max(1, design.zoom ?? 1))
         image = UIImage(data: design.photo)
         caption = design.caption
         fill = design.fill
@@ -194,15 +201,27 @@ struct PhotoFace: View {
         captionSize = design.captionSize ?? .regular
     }
 
+    func travel(in box: CGSize) -> CGSize {
+        guard let size = image?.size, size.width > 0, size.height > 0 else { return .zero }
+        let x = box.width / size.width
+        let y = box.height / size.height
+        let scale = (fill ? max(x, y) : min(x, y)) * zoom
+        return CGSize(width: abs(size.width * scale - box.width) / 2, height: abs(size.height * scale - box.height) / 2)
+    }
+
     var body: some View {
         GeometryReader { geometry in
             ZStack(alignment: .bottomLeading) {
                 if renderingMode != .accented { Color.black }
                 if let image {
+                    let range = travel(in: geometry.size)
                     filter.apply(to: Image(uiImage: image)
                         .resizable()
                         .widgetAccentedRenderingMode(.accentedDesaturated)
                         .aspectRatio(contentMode: fill ? .fill : .fit))
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .scaleEffect(zoom)
+                        .offset(x: crop.x * range.width, y: crop.y * range.height)
                         .frame(width: geometry.size.width, height: geometry.size.height)
                         .clipped()
                 } else {

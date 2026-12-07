@@ -23,9 +23,6 @@ private struct StudioView: View {
     @State private var search = ""
     @State private var homeWidgetCount: Int?
 
-    @AppStorage("defaultSize") private var defaultSize = PhotoSize.small
-    @AppStorage("defaultFilter") private var defaultFilter = PhotoFilter.original
-    @AppStorage("defaultFill") private var defaultFill = true
     @State private var iconName = UIApplication.shared.alternateIconName
     @State private var exporting = false
     @State private var importing = false
@@ -104,10 +101,10 @@ private struct StudioView: View {
                 .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Ad veya yazıya göre ara")
                 .toolbar {
                     ToolbarItem(placement: .principal) {
-                        Text("by player for players").font(.custom("SnellRoundhand", size: 18, relativeTo: .footnote))
+                        Link("by player for players", destination: URL(string: "https://nolur.com")!).font(.custom("SnellRoundhand", size: 18, relativeTo: .footnote))
                     }
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("Yeni tasarım", systemImage: "plus") { draft = PhotoDesign(fill: defaultFill, previewSize: defaultSize, filter: defaultFilter) }
+                        Button("Yeni tasarım", systemImage: "plus") { draft = PhotoDesign() }
                             .tint(.white)
                     }
                 }
@@ -143,25 +140,22 @@ private struct StudioView: View {
                         } label: { Label("Uygulama simgesi", systemImage: "app") }
                         NavigationLink {
                             List(designs) { design in
-                                Button(design.name) { draft = design }
+                                Button { draft = design } label: {
+                                    HStack {
+                                        PhotoFace(design)
+                                            .aspectRatio((design.previewSize ?? .small).aspectRatio, contentMode: .fit)
+                                            .frame(height: 42)
+                                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                                            .frame(width: 88)
+                                        Text(design.name)
+                                    }
+                                }
                             }
                             .overlay { if designs.isEmpty { ContentUnavailableView("Henüz widget yok", systemImage: "photo.stack") } }
                             .navigationTitle("Widget yönetimi")
                         } label: { Label("Widget yönetimi", systemImage: "rectangle.3.group") }
                     }
                     Section("Widget’lar") {
-                        NavigationLink {
-                            Form {
-                                Picker("Boyut", selection: $defaultSize) {
-                                    ForEach(PhotoSize.allCases, id: \.self) { Text($0.title).tag($0) }
-                                }
-                                Picker("Filtre", selection: $defaultFilter) {
-                                    ForEach(PhotoFilter.allCases, id: \.self) { Text($0.title).tag($0) }
-                                }
-                                Toggle("Fotoğrafla çerçeveyi doldur", isOn: $defaultFill)
-                            }
-                            .navigationTitle("Yeni widget ayarları")
-                        } label: { Label("Yeni widget ayarları", systemImage: "slider.horizontal.3") }
                         Button { showingHelp = true } label: {
                             Label(homeWidgetSummary, systemImage: "questionmark.circle")
                         }

@@ -13,6 +13,8 @@ struct PhotoEditor: View {
     @State private var tool = Tool.photo
     @FocusState private var focusedField: Field?
     @State private var importing = false
+    @State private var origin: CGPoint?
+    @State private var picking = false
     private let saved: Bool
 
     private enum Field: Hashable { case title, caption }
@@ -95,6 +97,9 @@ struct PhotoEditor: View {
                             Text("Sığdır").tag(false)
                         }
                         .pickerStyle(.segmented)
+                        Text("Yakınlaştırma")
+                        Slider(value: Binding(get: { design.zoom ?? 1 }, set: { design.zoom = $0 }), in: 1...3)
+                            .accessibilityLabel("Yakınlaştırma")
                         Toggle("Alt kısmı karart", isOn: $design.shade)
                     }
                     .padding(.horizontal, 4)
@@ -131,20 +136,21 @@ struct PhotoEditor: View {
     private var preview: some View {
         let size = design.previewSize ?? .small
         return VStack(spacing: 16) {
-            PhotosPicker(selection: $selection, matching: .images) {
+            Group {
                 EmptyPrint()
                     .aspectRatio(1.48, contentMode: .fit)
                     .overlay {
                         GeometryReader { area in
-                            let height = area.size.height * (size == .small ? 0.54 : 0.84)
+                            let height = area.size.height * (size == .small ? 0.76 : 0.91)
                             let width = min(area.size.width - 32, height * size.aspectRatio)
                             let frame = RoundedRectangle(cornerRadius: 21)
+                            let face = PhotoFace(design)
                             ZStack {
                                 if design.photo.isEmpty {
                                     Image(systemName: "photo.badge.plus")
                                         .font(.largeTitle.weight(.light))
                                 } else {
-                                    PhotoFace(design)
+                                    face
                                 }
                             }
                             .frame(width: width, height: width / size.aspectRatio)
@@ -153,13 +159,26 @@ struct PhotoEditor: View {
                                 frame.strokeBorder(.white.opacity(0.55),
                                     style: StrokeStyle(lineWidth: 1, dash: design.photo.isEmpty ? [5, 5] : []))
                             }
+                            .contentShape(Rectangle())
+                            .highPriorityGesture(DragGesture(minimumDistance: 6, coordinateSpace: .global)
+                                .onChanged { value in
+                                    let start = origin ?? CGPoint(x: design.cropX ?? 0, y: design.cropY ?? 0)
+                                    origin = start
+                                    let range = face.travel(in: CGSize(width: width, height: width / size.aspectRatio))
+                                    if range.width > 0.5 { design.cropX = min(1, max(-1, start.x + value.translation.width / range.width)) }
+                                    if range.height > 0.5 { design.cropY = min(1, max(-1, start.y + value.translation.height / range.height)) }
+                                }
+                                .onEnded { _ in origin = nil }, including: design.photo.isEmpty ? .none : .all)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 28))
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .onTapGesture { picking = true }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { picking = true }
+            .photosPicker(isPresented: $picking, selection: $selection, matching: .images)
             .accessibilityLabel(design.photo.isEmpty ? "Fotoğraf ekle" : "Fotoğrafı değiştir")
             .frame(maxWidth: .infinity)
 
@@ -203,6 +222,9 @@ struct PhotoEditor: View {
                 return
             }
             guard !Task.isCancelled else { return }
+            design.cropX = nil
+            design.cropY = nil
+            design.zoom = nil
             design.photo = jpeg
         } catch {
             if !Task.isCancelled { self.error = error.localizedDescription }
