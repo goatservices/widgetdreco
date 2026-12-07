@@ -34,7 +34,7 @@ enum DrecoTheme: String, CaseIterable, AppEnum {
 
     var background: Color {
         switch self {
-        case .night: Color(red: 0.10, green: 0.11, blue: 0.18)
+        case .night: .black
         case .lilac: Color(red: 0.87, green: 0.81, blue: 0.98)
         case .mint: Color(red: 0.74, green: 0.91, blue: 0.84)
         }
@@ -51,9 +51,13 @@ struct DrecoFace: View {
     let theme: DrecoTheme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 6) {
             Text(date, format: .dateTime.weekday(.wide))
-                .font(.subheadline.weight(.semibold))
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(theme.foreground.opacity(0.1), in: Capsule())
+                .overlay { Capsule().strokeBorder(theme.foreground.opacity(0.2)) }
             Group {
                 switch style {
                 case .clock:
@@ -63,7 +67,7 @@ struct DrecoFace: View {
                     Text(date, format: .dateTime.day())
                 }
             }
-            .font(.system(size: 45, weight: .semibold, design: .rounded))
+            .font(.system(size: 48, weight: .light, design: .rounded))
             Text(date, format: style == .clock ? .dateTime.day().month(.wide) : .dateTime.month(.wide))
                 .font(.subheadline)
         }

@@ -118,7 +118,7 @@ struct PhotoFace: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack(alignment: .bottomLeading) {
-                Color(red: 0.10, green: 0.11, blue: 0.13)
+                Color.black
                 if let image {
                     Image(uiImage: image)
                         .resizable()

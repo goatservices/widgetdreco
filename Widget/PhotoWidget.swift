@@ -45,9 +45,10 @@ struct DrecoPhotoWidget: Widget {
                             .multilineTextAlignment(.center)
                     }
                     .padding()
+                    .foregroundStyle(.white)
                 }
             }
-            .containerBackground(.fill.tertiary, for: .widget)
+            .containerBackground(.black, for: .widget)
         }
         .configurationDisplayName("Fotoğraf")
         .description("Kaydettiğin bir fotoğraf tasarımını Ana Ekrana ekle.")
