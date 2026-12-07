@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import WidgetKit
 
 struct PhotoDesign: Codable, Identifiable {
     var id = UUID()
@@ -103,6 +104,7 @@ struct PhotoLibrary {
 }
 
 struct PhotoFace: View {
+    @Environment(\.widgetRenderingMode) private var renderingMode
     let image: UIImage?
     let caption: String
     let fill: Bool
@@ -118,10 +120,11 @@ struct PhotoFace: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack(alignment: .bottomLeading) {
-                Color.black
+                if renderingMode != .accented { Color.black }
                 if let image {
                     Image(uiImage: image)
                         .resizable()
+                        .widgetAccentedRenderingMode(.accentedDesaturated)
                         .aspectRatio(contentMode: fill ? .fill : .fit)
                         .frame(width: geometry.size.width, height: geometry.size.height)
                         .clipped()
@@ -131,7 +134,7 @@ struct PhotoFace: View {
                         .foregroundStyle(.white.opacity(0.5))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                if shade || !caption.isEmpty {
+                if renderingMode != .accented && (shade || !caption.isEmpty) {
                     LinearGradient(colors: [.clear, .black.opacity(shade ? 0.8 : 0.55)],
                                    startPoint: .center, endPoint: .bottom)
                 }
