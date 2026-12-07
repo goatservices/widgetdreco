@@ -51,7 +51,18 @@ jobs:
           security unlock-keychain -p "$password" "$keychain"
           security list-keychains -d user -s "$keychain"
           printf '%s' "$P12_BASE64" | base64 -D > "$RUNNER_TEMP/dreco.p12"
-          security import "$RUNNER_TEMP/dreco.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          # Keychain on the runner needs a compatible PKCS#12 export.
+          openssl3="$(brew --prefix openssl@3)/bin/openssl"
+          export KEYCHAIN_PASSWORD="$password"
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/dreco.p12" "$RUNNER_TEMP/dreco.pem" "$RUNNER_TEMP/dreco-keychain.p12"' EXIT
+          "$openssl3" pkcs12 -legacy -in "$RUNNER_TEMP/dreco.p12" -passin env:P12_PASSWORD \
+            -passout env:KEYCHAIN_PASSWORD -out "$RUNNER_TEMP/dreco.pem"
+          "$openssl3" pkcs12 -export -in "$RUNNER_TEMP/dreco.pem" -passin env:KEYCHAIN_PASSWORD \
+            -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 \
+            -passout env:KEYCHAIN_PASSWORD -out "$RUNNER_TEMP/dreco-keychain.p12"
+          security import "$RUNNER_TEMP/dreco-keychain.p12" -f pkcs12 -k "$keychain" -P "$password" -T /usr/bin/codesign
+          unset KEYCHAIN_PASSWORD
           security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain"
 
           profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
