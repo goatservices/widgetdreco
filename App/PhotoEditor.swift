@@ -73,6 +73,16 @@ struct PhotoEditor: View {
                 switch item {
                 case .photo:
                     field("Tasarım adı", placeholder: "Fotoğraf", text: $design.title, focus: .title)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Fotoğraf filtresi").font(.headline)
+                        Picker("Fotoğraf filtresi", selection: Binding(get: { design.filter ?? .original },
+                                                                     set: { design.filter = $0 })) {
+                            ForEach(PhotoFilter.allCases, id: \.self) { filter in
+                                Text(filter.title).tag(filter)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                    }
                     if saved {
                         Button("Tasarımı sil", systemImage: "trash", role: .destructive) { deleting = true }
                             .studioButton()
@@ -90,6 +100,16 @@ struct PhotoEditor: View {
                     .padding(.horizontal, 4)
                 case .text:
                     field("Fotoğraf üzerindeki yazı", placeholder: "Bir yazı ekle", text: $design.caption, focus: .caption)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Yazı boyutu").font(.headline)
+                        Picker("Yazı boyutu", selection: Binding(get: { design.captionSize ?? .regular },
+                                                                set: { design.captionSize = $0 })) {
+                            Text("Küçük").tag(CaptionSize.small)
+                            Text("Normal").tag(CaptionSize.regular)
+                            Text("Büyük").tag(CaptionSize.large)
+                        }
+                        .pickerStyle(.segmented)
+                    }
                     Picker("Yazı hizası", selection: Binding(get: { design.captionPosition ?? .leading },
                                                             set: { design.captionPosition = $0 })) {
                         Label("Sol", systemImage: "text.alignleft").tag(CaptionPosition.leading)
@@ -112,25 +132,32 @@ struct PhotoEditor: View {
         let size = design.previewSize ?? .small
         return VStack(spacing: 16) {
             PhotosPicker(selection: $selection, matching: .images) {
-                ZStack {
-                    if design.photo.isEmpty {
-                        EmptyPrint()
-                        VStack(spacing: 10) {
-                            Image(systemName: "photo.badge.plus")
-                                .font(.system(size: 32, weight: .light))
-                            Text("Fotoğraf eklemek için dokun").font(.footnote.weight(.medium))
-                                .multilineTextAlignment(.center)
+                EmptyPrint()
+                    .aspectRatio(1.48, contentMode: .fit)
+                    .overlay {
+                        GeometryReader { area in
+                            let height = area.size.height * (size == .small ? 0.54 : 0.84)
+                            let width = min(area.size.width - 32, height * size.aspectRatio)
+                            let frame = RoundedRectangle(cornerRadius: 21)
+                            ZStack {
+                                if design.photo.isEmpty {
+                                    Image(systemName: "photo.badge.plus")
+                                        .font(.largeTitle.weight(.light))
+                                } else {
+                                    PhotoFace(design)
+                                }
+                            }
+                            .frame(width: width, height: width / size.aspectRatio)
+                            .clipShape(frame)
+                            .overlay {
+                                frame.strokeBorder(.white.opacity(0.55),
+                                    style: StrokeStyle(lineWidth: 1, dash: design.photo.isEmpty ? [5, 5] : []))
+                            }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
-                        .padding(12)
-                    } else {
-                        PhotoFace(design)
                     }
-                }
-                .aspectRatio(size.aspectRatio, contentMode: .fit)
-                .frame(maxWidth: size == .small ? 171 : 355)
-                .clipShape(RoundedRectangle(cornerRadius: 24))
-                .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(.white.opacity(0.19)) }
-                .contentShape(RoundedRectangle(cornerRadius: 24))
+                    .clipShape(RoundedRectangle(cornerRadius: 28))
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(design.photo.isEmpty ? "Fotoğraf ekle" : "Fotoğrafı değiştir")

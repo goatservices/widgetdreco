@@ -34,6 +34,41 @@ enum CaptionPosition: String, Codable, CaseIterable {
     }
 }
 
+enum PhotoFilter: String, Codable, CaseIterable {
+    case original, mono, vivid, faded
+
+    var title: String {
+        switch self {
+        case .original: "Orijinal"
+        case .mono: "Mono"
+        case .vivid: "Canlı"
+        case .faded: "Soluk"
+        }
+    }
+
+    @ViewBuilder
+    func apply<Content: View>(to image: Content) -> some View {
+        switch self {
+        case .original: image
+        case .mono: image.saturation(0)
+        case .vivid: image.saturation(1.4).contrast(1.12)
+        case .faded: image.saturation(0.65).contrast(0.82)
+        }
+    }
+}
+
+enum CaptionSize: String, Codable, CaseIterable {
+    case small, regular, large
+
+    var font: Font {
+        switch self {
+        case .small: .caption
+        case .regular: .subheadline
+        case .large: .title2
+        }
+    }
+}
+
 struct PhotoDesign: Codable, Identifiable {
     var id = UUID()
     var title = ""
@@ -43,6 +78,8 @@ struct PhotoDesign: Codable, Identifiable {
     var photo = Data()
     var previewSize: PhotoSize?
     var captionPosition: CaptionPosition?
+    var filter: PhotoFilter?
+    var captionSize: CaptionSize?
 
     var name: String {
         title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Fotoğraf" : title
@@ -144,6 +181,8 @@ struct PhotoFace: View {
     let fill: Bool
     let shade: Bool
     let position: CaptionPosition
+    let filter: PhotoFilter
+    let captionSize: CaptionSize
 
     init(_ design: PhotoDesign) {
         image = UIImage(data: design.photo)
@@ -151,6 +190,8 @@ struct PhotoFace: View {
         fill = design.fill
         shade = design.shade
         position = design.captionPosition ?? .leading
+        filter = design.filter ?? .original
+        captionSize = design.captionSize ?? .regular
     }
 
     var body: some View {
@@ -158,10 +199,10 @@ struct PhotoFace: View {
             ZStack(alignment: .bottomLeading) {
                 if renderingMode != .accented { Color.black }
                 if let image {
-                    Image(uiImage: image)
+                    filter.apply(to: Image(uiImage: image)
                         .resizable()
                         .widgetAccentedRenderingMode(.accentedDesaturated)
-                        .aspectRatio(contentMode: fill ? .fill : .fit)
+                        .aspectRatio(contentMode: fill ? .fill : .fit))
                         .frame(width: geometry.size.width, height: geometry.size.height)
                         .clipped()
                 } else {
@@ -176,7 +217,7 @@ struct PhotoFace: View {
                 }
                 if !caption.isEmpty {
                     Text(caption)
-                        .font(.subheadline.weight(.semibold))
+                        .font(captionSize.font.weight(.semibold))
                         .foregroundStyle(.white)
                         .lineLimit(2)
                         .multilineTextAlignment(position == .leading ? .leading : position == .trailing ? .trailing : .center)

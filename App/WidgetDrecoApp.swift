@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 @main
 struct WidgetDrecoApp: App {
@@ -13,13 +14,29 @@ struct WidgetDrecoApp: App {
 
 private struct StudioView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.scenePhase) private var scenePhase
     @State private var designs: [PhotoDesign] = []
     @State private var draft: PhotoDesign?
     @State private var error: String?
     @State private var showingHelp = false
     @State private var localOnly = false
+    @State private var search = ""
+    @State private var homeWidgetCount: Int?
+
+    private var homeWidgetSummary: String {
+        guard let count = homeWidgetCount, count > 0 else { return "Fotoğraf widget’ı nasıl eklenir?" }
+        return "\(count) fotoğraf widget’ı ekli"
+    }
+
+    private var matches: [PhotoDesign] {
+        let term = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        return term.isEmpty ? designs : designs.filter {
+            $0.name.localizedStandardContains(term) || $0.caption.localizedStandardContains(term)
+        }
+    }
 
     var body: some View {
+        let visibleDesigns = matches
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
@@ -32,55 +49,45 @@ private struct StudioView: View {
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text("Yeni tasarım").font(.title3.bold()).accessibilityAddTraits(.isHeader)
-                        HStack(alignment: .top, spacing: 10) {
-                            ForEach(PhotoSize.allCases, id: \.self) { size in
-                                Button {
-                                    draft = PhotoDesign(previewSize: size)
-                                } label: {
-                                    VStack(spacing: 12) {
-                                        ZStack(alignment: .bottomLeading) {
-                                            RoundedRectangle(cornerRadius: 5)
-                                                .fill(.white.opacity(0.12))
-                                            RoundedRectangle(cornerRadius: 5)
-                                                .strokeBorder(.white.opacity(0.55))
-                                            Image(systemName: "plus")
-                                                .font(.system(size: 10, weight: .semibold))
-                                                .padding(4)
-                                        }
-                                        .frame(width: size == .small ? 23 : 37,
-                                               height: size == .large ? 38 : 23)
-                                        .frame(height: 40, alignment: .bottom)
-                                        Text(size.title).font(.subheadline.weight(.semibold))
-                                    }
-                                    .frame(maxWidth: .infinity, minHeight: 86)
-                                }
-                                .studioButton()
-                                .buttonBorderShape(.roundedRectangle(radius: 22))
-                                .accessibilityLabel("\(size.title) widget oluştur")
+                    Button { showingHelp = true } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: "rectangle.grid.2x2")
+                                .font(.title2.weight(.light))
+                                .frame(width: 42, height: 48)
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("Ana Ekran").font(.headline)
+                                Text(homeWidgetSummary)
+                                    .font(.subheadline).foregroundStyle(.secondary)
                             }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.secondary)
                         }
+                        .padding(16)
+                        .background(Color(white: 0.07), in: RoundedRectangle(cornerRadius: 22))
                     }
+                    .buttonStyle(.plain)
                     HStack(alignment: .firstTextBaseline) {
                         Text("Widgetlarım").font(.title2.bold())
                         Spacer()
-                        Text(designs.count, format: .number)
+                        Text(visibleDesigns.count, format: .number)
                             .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
                     }
                     .accessibilityElement(children: .combine)
                     .padding(.top, 8)
                     if designs.isEmpty {
-                        Text("Bir boyut seçip ilk widget’ını oluştur. Kaydettiğin tasarımlar burada görünür.")
-                            .font(.subheadline).foregroundStyle(.secondary)
+                        ContentUnavailableView("Henüz widget yok", systemImage: "photo.stack",
+                                               description: Text("İlk tasarımını sağ üstteki + ile oluştur."))
+                    } else if visibleDesigns.isEmpty {
+                        ContentUnavailableView.search(text: search)
                     } else {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 260 : 145),
-                                                     spacing: 14)], alignment: .leading, spacing: 18) {
-                            ForEach(designs) { design in
+                        LazyVGrid(columns: visibleDesigns.count == 1 ? [GridItem(.flexible())] :
+                                    [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 260 : 145), spacing: 14)],
+                                  alignment: .leading, spacing: 18) {
+                            ForEach(visibleDesigns) { design in
                                 VStack(alignment: .leading, spacing: 8) {
                                     Button { draft = design } label: {
                                         PhotoFace(design)
-                                            .aspectRatio(1, contentMode: .fit)
+                                            .aspectRatio(visibleDesigns.count == 1 ? 1.8 : 1, contentMode: .fit)
                                             .clipShape(RoundedRectangle(cornerRadius: 22))
                                             .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.14)) }
                                     }
@@ -102,10 +109,13 @@ private struct StudioView: View {
                                                 draft = copy
                                             }
                                         } label: {
-                                            Image(systemName: "ellipsis").frame(minWidth: 32, minHeight: 36)
+                                            Image(systemName: "ellipsis")
+                                                .font(.caption.weight(.semibold))
+                                                .foregroundStyle(.secondary)
+                                                .frame(width: 44, height: 44)
+                                                .contentShape(Rectangle())
                                         }
-                                        .studioButton()
-                                        .controlSize(.small)
+                                        .buttonStyle(.plain)
                                         .accessibilityLabel("\(design.name) seçenekleri")
                                     }
                                 }
@@ -119,24 +129,22 @@ private struct StudioView: View {
             }
             .background(Color.black.ignoresSafeArea())
             .navigationTitle("Stüdyo")
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .automatic),
+                        prompt: "Ad veya yazıya göre ara")
             .toolbar {
-                if !designs.isEmpty {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Yeni tasarım", systemImage: "plus") { draft = PhotoDesign() }
-                    }
-                }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button("Yeni tasarım", systemImage: "plus") { draft = PhotoDesign() }
-                        Button("Ana Ekrana ekleme", systemImage: "square.grid.2x2") { showingHelp = true }
-                    } label: {
-                        Image(systemName: "ellipsis")
-                    }
-                    .accessibilityLabel("Stüdyo menüsü")
+                    Button("Yeni tasarım", systemImage: "plus") { draft = PhotoDesign() }
                 }
             }
         }
-        .task { reload() }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            reload()
+            WidgetCenter.shared.getCurrentConfigurations { result in
+                let count = try? result.get().filter { $0.kind == "DrecoPhoto" }.count
+                DispatchQueue.main.async { homeWidgetCount = count }
+            }
+        }
         .sheet(item: $draft, onDismiss: reload) { design in
             PhotoEditor(design: design, saved: designs.contains { $0.id == design.id })
                 .presentationDragIndicator(.visible)
