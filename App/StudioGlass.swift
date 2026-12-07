@@ -15,10 +15,6 @@ struct EmptyPrint: View {
         Canvas { context, size in
             let w = size.width
             let h = size.height
-            let sun = CGRect(x: w * 0.62, y: h * 0.15, width: h * 0.24, height: h * 0.24)
-            context.fill(Path(ellipseIn: sun), with: .linearGradient(
-                Gradient(colors: [Color(white: 0.9), Color(white: 0.35)]),
-                startPoint: CGPoint(x: sun.midX, y: sun.minY), endPoint: CGPoint(x: sun.midX, y: sun.maxY)))
             for layer in 0..<3 {
                 let level = h * (0.49 + CGFloat(layer) * 0.16)
                 let offset = CGFloat(layer) * 2.2

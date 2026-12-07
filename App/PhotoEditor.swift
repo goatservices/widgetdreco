@@ -10,7 +10,6 @@ struct PhotoEditor: View {
     @State private var selection: PhotosPickerItem?
     @State private var error: String?
     @State private var deleting = false
-    @State private var wide = false
     @State private var tool = Tool.photo
     @FocusState private var focusedField: Field?
     @State private var importing = false
@@ -31,9 +30,9 @@ struct PhotoEditor: View {
         }
     }
 
-    init(design: PhotoDesign) {
+    init(design: PhotoDesign, saved: Bool) {
         _design = State(initialValue: design)
-        saved = !design.photo.isEmpty
+        self.saved = saved
     }
 
     var body: some View {
@@ -91,6 +90,13 @@ struct PhotoEditor: View {
                     .padding(.horizontal, 4)
                 case .text:
                     field("Fotoğraf üzerindeki yazı", placeholder: "Bir yazı ekle", text: $design.caption, focus: .caption)
+                    Picker("Yazı hizası", selection: Binding(get: { design.captionPosition ?? .leading },
+                                                            set: { design.captionPosition = $0 })) {
+                        Label("Sol", systemImage: "text.alignleft").tag(CaptionPosition.leading)
+                        Label("Orta", systemImage: "text.aligncenter").tag(CaptionPosition.center)
+                        Label("Sağ", systemImage: "text.alignright").tag(CaptionPosition.trailing)
+                    }
+                    .pickerStyle(.segmented)
                 }
                 if importing { ProgressView("Fotoğraf hazırlanıyor") }
                 if let error { Label(error, systemImage: "exclamationmark.circle").foregroundStyle(.red) }
@@ -103,73 +109,41 @@ struct PhotoEditor: View {
     }
 
     private var preview: some View {
-        VStack(spacing: 22) {
-            Group {
-                if design.photo.isEmpty {
-                    RoundedRectangle(cornerRadius: 24)
-                        .strokeBorder(.white.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [5, 6]))
-                        .overlay {
-                            Image(systemName: "photo").font(.largeTitle.weight(.light))
+        let size = design.previewSize ?? .small
+        return VStack(spacing: 16) {
+            PhotosPicker(selection: $selection, matching: .images) {
+                ZStack {
+                    if design.photo.isEmpty {
+                        EmptyPrint()
+                        VStack(spacing: 10) {
+                            Image(systemName: "photo.badge.plus")
+                                .font(.system(size: 32, weight: .light))
+                            Text("Fotoğraf eklemek için dokun").font(.footnote.weight(.medium))
+                                .multilineTextAlignment(.center)
                         }
-                } else {
-                    PhotoFace(design)
-                        .clipShape(RoundedRectangle(cornerRadius: 24))
-                        .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(.white.opacity(0.2)) }
+                        .padding(12)
+                    } else {
+                        PhotoFace(design)
+                    }
+                }
+                .aspectRatio(size.aspectRatio, contentMode: .fit)
+                .frame(maxWidth: size == .small ? 171 : 355)
+                .clipShape(RoundedRectangle(cornerRadius: 24))
+                .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(.white.opacity(0.19)) }
+                .contentShape(RoundedRectangle(cornerRadius: 24))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(design.photo.isEmpty ? "Fotoğraf ekle" : "Fotoğrafı değiştir")
+            .frame(maxWidth: .infinity)
+
+            Picker("Önizleme boyutu", selection: Binding(get: { design.previewSize ?? .small },
+                                                        set: { design.previewSize = $0 })) {
+                ForEach(PhotoSize.allCases, id: \.self) { size in
+                    Text(size.title).tag(size)
                 }
             }
-            .aspectRatio(wide ? 2.08 : 1, contentMode: .fit)
-            .frame(maxWidth: wide ? 355 : 171)
-            .frame(maxWidth: .infinity, minHeight: 171)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(design.photo.isEmpty ? "Önizleme için fotoğraf seç" : "Widget önizlemesi")
-
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) {
-                    photoButton
-                    Spacer(minLength: 2)
-                    sizeMenu
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    photoButton
-                    sizeMenu
-                }
-            }
+            .pickerStyle(.segmented)
         }
-        .padding(16)
-        .padding(.top, 12)
-        .background {
-            if design.photo.isEmpty {
-                EmptyPrint()
-            } else {
-                PhotoFace(design)
-                    .blur(radius: 28, opaque: true)
-                    .overlay(.black.opacity(0.35))
-                    .accessibilityHidden(true)
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 30))
-    }
-
-    private var photoButton: some View {
-        PhotosPicker(selection: $selection, matching: .images) {
-            Label(design.photo.isEmpty ? "Fotoğraf seç" : "Fotoğrafı değiştir", systemImage: "photo.on.rectangle")
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .studioButton()
-    }
-
-    private var sizeMenu: some View {
-        Menu {
-            Picker("Widget boyutu", selection: $wide) {
-                Text("Küçük").tag(false)
-                Text("Orta").tag(true)
-            }
-        } label: {
-            Label(wide ? "Orta" : "Küçük", systemImage: wide ? "rectangle" : "square")
-        }
-        .studioButton()
-        .accessibilityLabel("Widget boyutu")
-        .accessibilityValue(wide ? "Orta" : "Küçük")
     }
 
     private func field(_ label: String, placeholder: String, text: Binding<String>, focus: Field) -> some View {

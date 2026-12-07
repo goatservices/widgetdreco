@@ -32,51 +32,82 @@ private struct StudioView: View {
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
-                    if designs.isEmpty {
-                        VStack(alignment: .leading, spacing: 16) {
-                            EmptyPrint()
-                                .aspectRatio(1.55, contentMode: .fit)
-                                .clipShape(RoundedRectangle(cornerRadius: 30))
-                                .overlay(alignment: .bottomLeading) {
-                                    Button("Yeni tasarım", systemImage: "plus") { draft = PhotoDesign() }
-                                        .studioButton()
-                                        .padding(16)
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text("Yeni tasarım").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                        HStack(alignment: .top, spacing: 10) {
+                            ForEach(PhotoSize.allCases, id: \.self) { size in
+                                Button {
+                                    draft = PhotoDesign(previewSize: size)
+                                } label: {
+                                    VStack(spacing: 12) {
+                                        ZStack(alignment: .bottomLeading) {
+                                            RoundedRectangle(cornerRadius: 5)
+                                                .fill(.white.opacity(0.12))
+                                            RoundedRectangle(cornerRadius: 5)
+                                                .strokeBorder(.white.opacity(0.55))
+                                            Image(systemName: "plus")
+                                                .font(.system(size: 10, weight: .semibold))
+                                                .padding(4)
+                                        }
+                                        .frame(width: size == .small ? 23 : 37,
+                                               height: size == .large ? 38 : 23)
+                                        .frame(height: 40, alignment: .bottom)
+                                        Text(size.title).font(.subheadline.weight(.semibold))
+                                    }
+                                    .frame(maxWidth: .infinity, minHeight: 86)
                                 }
-                            Text("İlk fotoğraf widget’ın")
-                                .font(.title2.weight(.semibold))
-                            Text("Bir fotoğraf seç, kadrajını ayarla ve Ana Ekranına ekle.")
-                                .font(.body)
-                                .foregroundStyle(.secondary)
+                                .studioButton()
+                                .buttonBorderShape(.roundedRectangle(radius: 22))
+                                .accessibilityLabel("\(size.title) widget oluştur")
+                            }
                         }
+                    }
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Widgetlarım").font(.title2.bold())
+                        Spacer()
+                        Text(designs.count, format: .number)
+                            .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .padding(.top, 8)
+                    if designs.isEmpty {
+                        Text("Bir boyut seçip ilk widget’ını oluştur. Kaydettiğin tasarımlar burada görünür.")
+                            .font(.subheadline).foregroundStyle(.secondary)
                     } else {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text("Tasarımlarım").font(.headline)
-                            Spacer()
-                            Text(designs.count, format: .number)
-                                .font(.subheadline.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                        }
-                        .accessibilityElement(children: .combine)
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 260 : 144),
-                                                     spacing: 14)], alignment: .leading, spacing: 22) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 260 : 145),
+                                                     spacing: 14)], alignment: .leading, spacing: 18) {
                             ForEach(designs) { design in
                                 VStack(alignment: .leading, spacing: 8) {
-                                    PhotoFace(design)
-                                        .aspectRatio(1, contentMode: .fit)
-                                        .clipShape(RoundedRectangle(cornerRadius: 24))
-                                        .accessibilityHidden(true)
-                                        .onTapGesture { draft = design }
-                                        .overlay(alignment: .bottomTrailing) {
-                                            Button("Düzenle", systemImage: "pencil") { draft = design }
-                                                .labelStyle(.iconOnly)
-                                                .studioButton()
-                                                .accessibilityLabel("\(design.name) tasarımını düzenle")
-                                                .padding(8)
+                                    Button { draft = design } label: {
+                                        PhotoFace(design)
+                                            .aspectRatio(1, contentMode: .fit)
+                                            .clipShape(RoundedRectangle(cornerRadius: 22))
+                                            .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.14)) }
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("\(design.name) tasarımını düzenle")
+                                    HStack {
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(design.name).font(.headline).lineLimit(2)
+                                            Text((design.previewSize ?? .small).title)
+                                                .font(.caption).foregroundStyle(.secondary)
                                         }
-                                    Text(design.name)
-                                        .font(.subheadline.weight(.medium))
-                                        .lineLimit(2)
-                                        .onTapGesture { draft = design }
+                                        Spacer(minLength: 0)
+                                        Menu {
+                                            Button("Düzenle", systemImage: "pencil") { draft = design }
+                                            Button("Kopyasını oluştur", systemImage: "plus.square.on.square") {
+                                                var copy = design
+                                                copy.id = UUID()
+                                                copy.title = "\(design.name) (kopya)"
+                                                draft = copy
+                                            }
+                                        } label: {
+                                            Image(systemName: "ellipsis").frame(minWidth: 32, minHeight: 36)
+                                        }
+                                        .studioButton()
+                                        .controlSize(.small)
+                                        .accessibilityLabel("\(design.name) seçenekleri")
+                                    }
                                 }
                             }
                         }
@@ -107,7 +138,7 @@ private struct StudioView: View {
         }
         .task { reload() }
         .sheet(item: $draft, onDismiss: reload) { design in
-            PhotoEditor(design: design)
+            PhotoEditor(design: design, saved: designs.contains { $0.id == design.id })
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showingHelp) {

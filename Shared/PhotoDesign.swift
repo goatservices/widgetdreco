@@ -2,6 +2,38 @@ import SwiftUI
 import UIKit
 import WidgetKit
 
+enum PhotoSize: String, Codable, CaseIterable {
+    case small, medium, large
+
+    var title: String {
+        switch self {
+        case .small: "Küçük"
+        case .medium: "Orta"
+        case .large: "Büyük"
+        }
+    }
+
+    var aspectRatio: CGFloat {
+        switch self {
+        case .small: 1
+        case .medium: 2.08
+        case .large: 0.96
+        }
+    }
+}
+
+enum CaptionPosition: String, Codable, CaseIterable {
+    case leading, center, trailing
+
+    var alignment: Alignment {
+        switch self {
+        case .leading: .leading
+        case .center: .center
+        case .trailing: .trailing
+        }
+    }
+}
+
 struct PhotoDesign: Codable, Identifiable {
     var id = UUID()
     var title = ""
@@ -9,6 +41,8 @@ struct PhotoDesign: Codable, Identifiable {
     var fill = true
     var shade = false
     var photo = Data()
+    var previewSize: PhotoSize?
+    var captionPosition: CaptionPosition?
 
     var name: String {
         title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Fotoğraf" : title
@@ -109,12 +143,14 @@ struct PhotoFace: View {
     let caption: String
     let fill: Bool
     let shade: Bool
+    let position: CaptionPosition
 
     init(_ design: PhotoDesign) {
         image = UIImage(data: design.photo)
         caption = design.caption
         fill = design.fill
         shade = design.shade
+        position = design.captionPosition ?? .leading
     }
 
     var body: some View {
@@ -143,6 +179,8 @@ struct PhotoFace: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.white)
                         .lineLimit(2)
+                        .multilineTextAlignment(position == .leading ? .leading : position == .trailing ? .trailing : .center)
+                        .frame(maxWidth: .infinity, alignment: position.alignment)
                         .padding(14)
                 }
             }
