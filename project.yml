@@ -55,6 +55,7 @@
       "info": {
         "path": "Widget/Info.plist",
         "properties": {
+          "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
           "CFBundleDisplayName": "\u2800",
           "NSExtension": {
             "NSExtensionPointIdentifier": "com.apple.widgetkit-extension"
