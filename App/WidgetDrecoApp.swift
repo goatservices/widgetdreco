@@ -21,6 +21,7 @@ private struct StudioView: View {
     @State private var showingHelp = false
     @State private var localOnly = false
     @State private var search = ""
+    @State private var sizeFilter: PhotoSize?
     @State private var homeWidgetCount: Int?
 
     @State private var iconName = UIApplication.shared.alternateIconName
@@ -36,80 +37,18 @@ private struct StudioView: View {
 
     private var matches: [PhotoDesign] {
         let term = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        return term.isEmpty ? designs : designs.filter {
-            $0.name.localizedStandardContains(term) || $0.caption.localizedStandardContains(term)
+        return designs.filter { design in
+            let matchesSize = sizeFilter == nil || (design.previewSize ?? .small) == sizeFilter
+            let matchesText = term.isEmpty || design.name.localizedStandardContains(term)
+                || design.caption.localizedStandardContains(term)
+            return matchesSize && matchesText
         }
     }
 
     var body: some View {
-        let visibleDesigns = matches
         TabView {
-            NavigationStack {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        if let error { Label(error, systemImage: "exclamationmark.circle") }
-                        if designs.isEmpty {
-                            ContentUnavailableView("Henüz widget yok", systemImage: "photo.stack",
-                                                   description: Text("İlk tasarımını sağ üstteki + ile oluştur."))
-                        } else if visibleDesigns.isEmpty {
-                            ContentUnavailableView.search(text: search)
-                        }
-                        ForEach(PhotoSize.allCases, id: \.self) { size in
-                            let items = visibleDesigns.filter { ($0.previewSize ?? .small) == size }
-                            if !items.isEmpty {
-                                VStack(alignment: .leading, spacing: 10) {
-                                    Text("\(size.title) widget’lar")
-                                        .font(.headline).foregroundStyle(.secondary)
-                                        .padding(.horizontal, 16)
-                                    ScrollView(.horizontal) {
-                                        LazyHStack(alignment: .top, spacing: 12) {
-                                            ForEach(items) { design in
-                                                Button { draft = design } label: {
-                                                    VStack(spacing: 8) {
-                                                        Color.black.aspectRatio(size.aspectRatio, contentMode: .fit)
-                                                            .overlay { PhotoFace(design) }
-                                                            .clipShape(RoundedRectangle(cornerRadius: 18))
-                                                            .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(.white.opacity(0.14)) }
-                                                        Text(design.name).font(.caption.weight(.semibold)).lineLimit(2)
-                                                    }
-                                                }
-                                                .buttonStyle(.plain)
-                                                .containerRelativeFrame(.horizontal, count: 6, span: size == .small ? 2 : size == .medium ? 4 : 3, spacing: 12)
-                                                .accessibilityLabel(design.name)
-                                                .contextMenu {
-                                                    Button("Düzenle", systemImage: "pencil") { draft = design }
-                                                    Button("Kopyasını oluştur", systemImage: "plus.square.on.square") {
-                                                        var copy = design
-                                                        copy.id = UUID()
-                                                        copy.title = "\(design.name) (kopya)"
-                                                        draft = copy
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                    .contentMargins(.horizontal, 16, for: .scrollContent)
-                                    .scrollIndicators(.hidden)
-                                }
-                            }
-                        }
-                    }
-                    .padding(.vertical, 12)
-                }
-                .background(Color.black)
-                .navigationBarTitleDisplayMode(.inline)
-                .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Ad veya yazıya göre ara")
-                .toolbar {
-                    ToolbarItem(placement: .principal) {
-                        Link("by player for players", destination: URL(string: "https://nolur.com")!).font(.custom("SnellRoundhand", size: 18, relativeTo: .footnote))
-                    }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Yeni tasarım", systemImage: "plus") { draft = PhotoDesign() }
-                            .tint(.white)
-                    }
-                }
-            }
-            .tabItem { Label("Widgets", systemImage: "square.grid.2x2") }
+            libraryTab
+                .tabItem { Label("Widget’lar", systemImage: "square.grid.2x2") }
             NavigationStack {
                 List {
                     Section {
@@ -138,22 +77,6 @@ private struct StudioView: View {
                             }
                             .navigationTitle("Uygulama simgesi")
                         } label: { Label("Uygulama simgesi", systemImage: "app") }
-                        NavigationLink {
-                            List(designs) { design in
-                                Button { draft = design } label: {
-                                    HStack {
-                                        PhotoFace(design)
-                                            .aspectRatio((design.previewSize ?? .small).aspectRatio, contentMode: .fit)
-                                            .frame(height: 42)
-                                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                                            .frame(width: 88)
-                                        Text(design.name)
-                                    }
-                                }
-                            }
-                            .overlay { if designs.isEmpty { ContentUnavailableView("Henüz widget yok", systemImage: "photo.stack") } }
-                            .navigationTitle("Widget yönetimi")
-                        } label: { Label("Widget yönetimi", systemImage: "rectangle.3.group") }
                     }
                     Section("Widget’lar") {
                         Button { showingHelp = true } label: {
@@ -166,6 +89,9 @@ private struct StudioView: View {
                         Button { importing = true } label: { Label("Yedekten içe aktar", systemImage: "square.and.arrow.down") }
                         if let backupMessage { Text(backupMessage).font(.footnote) }
                     }
+                    Section {
+                        Link("by player for players", destination: URL(string: "https://nolur.com")!)
+                    }
                     if localOnly {
                         Text("Tasarımlar bu cihazda saklanıyor. Ana Ekrana aktarmak için ortak App Group imzası gerekiyor.")
                             .font(.footnote)
@@ -173,9 +99,9 @@ private struct StudioView: View {
                 }
                 .scrollContentBackground(.hidden)
                 .background(Color.black)
-                .navigationTitle("Settings")
+                .navigationTitle("Ayarlar")
             }
-            .tabItem { Label("Settings", systemImage: "gearshape") }
+            .tabItem { Label("Ayarlar", systemImage: "gearshape") }
         }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
@@ -219,6 +145,128 @@ private struct StudioView: View {
         .sheet(isPresented: $showingHelp) {
             StudioGuide()
         }
+    }
+
+    private var libraryTab: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Button {
+                        draft = PhotoDesign()
+                    } label: {
+                        Label("Yeni widget", systemImage: "plus")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity, minHeight: 50)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color(red: 0.74, green: 0.72, blue: 0.96))
+                    .foregroundStyle(.black)
+
+                    if let error {
+                        Label(error, systemImage: "exclamationmark.circle")
+                            .font(.footnote)
+                    }
+                    if designs.isEmpty {
+                        ContentUnavailableView("Henüz tasarım yok", systemImage: "photo.stack",
+                                               description: Text("Bir fotoğrafla ilk widget’ını oluştur."))
+                    } else {
+                        libraryControls
+                        if matches.isEmpty {
+                            ContentUnavailableView("Tasarım bulunamadı", systemImage: "magnifyingglass")
+                        } else {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 148), spacing: 12)], spacing: 12) {
+                                ForEach(matches) { design in
+                                    designCard(design)
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(16)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(Color.black)
+            .navigationTitle("Tasarımlarım")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Widget ekleme rehberi", systemImage: "questionmark.circle") { showingHelp = true }
+                }
+            }
+        }
+    }
+
+    private var libraryControls: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 9) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Tasarımlarda ara", text: $search)
+                    .submitLabel(.search)
+                if !search.isEmpty {
+                    Button("Aramayı temizle", systemImage: "xmark.circle.fill") { search = "" }
+                        .labelStyle(.iconOnly)
+                }
+            }
+            .padding(12)
+            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+
+            Picker("Widget boyutuna göre filtrele", selection: $sizeFilter) {
+                Text("Tümü").tag(nil as PhotoSize?)
+                ForEach(PhotoSize.allCases, id: \.self) { size in
+                    Text(size.title).tag(Optional(size))
+                }
+            }
+            .pickerStyle(.segmented)
+        }
+    }
+
+    private func designCard(_ design: PhotoDesign) -> some View {
+        let size = design.previewSize ?? .small
+        return VStack(alignment: .leading, spacing: 3) {
+            Button { draft = design } label: {
+                Rectangle()
+                    .fill(.clear)
+                    .frame(height: 104)
+                    .overlay {
+                        Color.black
+                            .aspectRatio(size.aspectRatio, contentMode: .fit)
+                            .overlay { PhotoFace(design) }
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                    .background(.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 12))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Düzenle: \(design.name)")
+
+            HStack(spacing: 2) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(design.name)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                    Text(size.title)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Menu {
+                    Button("Düzenle", systemImage: "pencil") { draft = design }
+                    Button("Kopyasını oluştur", systemImage: "plus.square.on.square") {
+                        var copy = design
+                        copy.id = UUID()
+                        copy.title = "\(design.name) (kopya)"
+                        draft = copy
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("\(design.name) seçenekleri")
+            }
+            .padding(.leading, 3)
+        }
+        .padding(8)
+        .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
     }
 
     private func reload() {

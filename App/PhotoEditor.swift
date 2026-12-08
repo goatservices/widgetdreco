@@ -40,11 +40,21 @@ struct PhotoEditor: View {
 
     var body: some View {
         NavigationStack {
-            TabView(selection: $tool) {
-                ForEach(Tool.allCases, id: \.self) { item in
-                    Tab(item.rawValue, systemImage: item.symbol, value: item) {
-                        page(item)
+            ScrollViewReader { scroll in
+                VStack(spacing: 0) {
+                    Picker("Düzenleme aracı", selection: $tool) {
+                        ForEach(Tool.allCases, id: \.self) { item in
+                            Label(item.rawValue, systemImage: item.symbol).tag(item)
+                        }
                     }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    editorContents
+                }
+                .background(.black)
+                .onChange(of: tool) {
+                    withAnimation(.easeInOut(duration: 0.2)) { scroll.scrollTo("preview", anchor: .top) }
                 }
             }
             .onChange(of: tool) { focusedField = nil }
@@ -55,7 +65,8 @@ struct PhotoEditor: View {
                     Button("Vazgeç", systemImage: "xmark") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Kaydet", systemImage: "checkmark") { save() }
+                    Button("Kaydet") { save() }
+                        .fontWeight(.semibold)
                         .disabled(design.photo.isEmpty || importing)
                 }
             }
@@ -69,57 +80,60 @@ struct PhotoEditor: View {
         }
     }
 
-    private func page(_ item: Tool) -> some View {
+    private var editorContents: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                preview
-                switch item {
-                case .photo:
-                    field("Tasarım adı", placeholder: "Fotoğraf", text: $design.title, focus: .title)
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Fotoğraf filtresi").font(.headline)
-                        Picker("Fotoğraf filtresi", selection: Binding(get: { design.filter ?? .original },
-                                                                     set: { design.filter = $0 })) {
-                            ForEach(PhotoFilter.allCases, id: \.self) { filter in
-                                Text(filter.title).tag(filter)
+                preview.id("preview")
+                VStack(alignment: .leading, spacing: 14) {
+                    switch tool {
+                    case .photo:
+                        field("Tasarım adı", placeholder: "Fotoğraf", text: $design.title, focus: .title)
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Fotoğraf filtresi").font(.headline)
+                            Picker("Fotoğraf filtresi", selection: Binding(get: { design.filter ?? .original },
+                                                                         set: { design.filter = $0 })) {
+                                ForEach(PhotoFilter.allCases, id: \.self) { filter in
+                                    Text(filter.title).tag(filter)
+                                }
                             }
+                            .pickerStyle(.segmented)
+                        }
+                    case .frame:
+                        VStack(alignment: .leading, spacing: 16) {
+                            Text("Yerleşim").font(.headline)
+                            Picker("Yerleşim", selection: $design.fill) {
+                                Text("Doldur").tag(true)
+                                Text("Sığdır").tag(false)
+                            }
+                            .pickerStyle(.segmented)
+                            Toggle("Alt kısmı karart", isOn: $design.shade)
+                        }
+                        .padding(.horizontal, 4)
+                    case .text:
+                        field("Fotoğraf üzerindeki yazı", placeholder: "Bir yazı ekle", text: $design.caption, focus: .caption)
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Yazı boyutu").font(.headline)
+                            Picker("Yazı boyutu", selection: Binding(get: { design.captionSize ?? .regular },
+                                                                    set: { design.captionSize = $0 })) {
+                                Text("Küçük").tag(CaptionSize.small)
+                                Text("Normal").tag(CaptionSize.regular)
+                                Text("Büyük").tag(CaptionSize.large)
+                            }
+                            .pickerStyle(.segmented)
+                        }
+                        Picker("Yazı hizası", selection: Binding(get: { design.captionPosition ?? .leading },
+                                                                set: { design.captionPosition = $0 })) {
+                            Label("Sol", systemImage: "text.alignleft").tag(CaptionPosition.leading)
+                            Label("Orta", systemImage: "text.aligncenter").tag(CaptionPosition.center)
+                            Label("Sağ", systemImage: "text.alignright").tag(CaptionPosition.trailing)
                         }
                         .pickerStyle(.segmented)
                     }
-                    if saved {
-                        Button("Tasarımı sil", systemImage: "trash", role: .destructive) { deleting = true }
-                            .studioButton()
-                    }
-                case .frame:
-                    VStack(alignment: .leading, spacing: 16) {
-                        Text("Yerleşim").font(.headline)
-                        Picker("Yerleşim", selection: $design.fill) {
-                            Text("Doldur").tag(true)
-                            Text("Sığdır").tag(false)
-                        }
-                        .pickerStyle(.segmented)
-                        Toggle("Alt kısmı karart", isOn: $design.shade)
-                    }
-                    .padding(.horizontal, 4)
-                case .text:
-                    field("Fotoğraf üzerindeki yazı", placeholder: "Bir yazı ekle", text: $design.caption, focus: .caption)
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Yazı boyutu").font(.headline)
-                        Picker("Yazı boyutu", selection: Binding(get: { design.captionSize ?? .regular },
-                                                                set: { design.captionSize = $0 })) {
-                            Text("Küçük").tag(CaptionSize.small)
-                            Text("Normal").tag(CaptionSize.regular)
-                            Text("Büyük").tag(CaptionSize.large)
-                        }
-                        .pickerStyle(.segmented)
-                    }
-                    Picker("Yazı hizası", selection: Binding(get: { design.captionPosition ?? .leading },
-                                                            set: { design.captionPosition = $0 })) {
-                        Label("Sol", systemImage: "text.alignleft").tag(CaptionPosition.leading)
-                        Label("Orta", systemImage: "text.aligncenter").tag(CaptionPosition.center)
-                        Label("Sağ", systemImage: "text.alignright").tag(CaptionPosition.trailing)
-                    }
-                    .pickerStyle(.segmented)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if saved, tool == .photo {
+                    Button("Tasarımı sil", systemImage: "trash", role: .destructive) { deleting = true }
+                        .font(.subheadline)
                 }
                 if importing { ProgressView("Fotoğraf hazırlanıyor") }
                 if let error { Label(error, systemImage: "exclamationmark.circle").foregroundStyle(.red) }
@@ -136,7 +150,7 @@ struct PhotoEditor: View {
         return VStack(spacing: 16) {
             Group {
                 EmptyPrint()
-                    .aspectRatio(1.48, contentMode: .fit)
+                    .aspectRatio(1.75, contentMode: .fit)
                     .overlay {
                         GeometryReader { area in
                             let height = area.size.height * (size == .small ? 0.76 : 0.91)
@@ -186,6 +200,14 @@ struct PhotoEditor: View {
             .photosPicker(isPresented: $picking, selection: $selection, matching: .images)
             .accessibilityLabel(design.photo.isEmpty ? "Fotoğraf ekle" : "Fotoğrafı değiştir")
             .frame(maxWidth: .infinity)
+
+            Button {
+                picking = true
+            } label: {
+                Label(design.photo.isEmpty ? "Fotoğraf seç" : "Fotoğrafı değiştir", systemImage: "photo")
+                    .frame(maxWidth: .infinity, minHeight: 40)
+            }
+            .buttonStyle(.bordered)
 
             Picker("Önizleme boyutu", selection: Binding(get: { design.previewSize ?? .small },
                                                         set: { design.previewSize = $0 })) {
