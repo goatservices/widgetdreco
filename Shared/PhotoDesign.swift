@@ -60,6 +60,14 @@ enum PhotoFilter: String, Codable, CaseIterable {
 enum CaptionSize: String, Codable, CaseIterable {
     case small, regular, large
 
+    var points: CGFloat {
+        switch self {
+        case .small: 12
+        case .regular: 15
+        case .large: 22
+        }
+    }
+
     var font: Font {
         switch self {
         case .small: .caption
@@ -83,6 +91,8 @@ struct PhotoDesign: Codable, Identifiable {
     var captionPosition: CaptionPosition?
     var filter: PhotoFilter?
     var captionSize: CaptionSize?
+    var captionTypeface: CaptionTypeface?
+    var importedCaptionFont: ImportedCaptionFont?
 
     var name: String {
         title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Fotoğraf" : title
@@ -92,6 +102,7 @@ struct PhotoDesign: Codable, Identifiable {
 struct PhotoLibrary {
     let directory: URL
     let isShared: Bool
+    var sharedFailure: String? = nil
 
     static var shared: Self? {
         guard let group = Bundle.main.object(forInfoDictionaryKey: "DrecoAppGroup") as? String,
@@ -104,11 +115,13 @@ struct PhotoLibrary {
     static func studio() throws -> Self {
         let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                                   appropriateFor: nil, create: true)
-        let local = Self(directory: support.appendingPathComponent("PhotoWidgets", isDirectory: true),
+        var local = Self(directory: support.appendingPathComponent("PhotoWidgets", isDirectory: true),
                          isShared: false)
-        guard let shared,
-              (try? FileManager.default.createDirectory(at: shared.directory,
-                                                        withIntermediateDirectories: true)) != nil else {
+        guard let shared else { return local }
+        do {
+            try FileManager.default.createDirectory(at: shared.directory, withIntermediateDirectories: true)
+        } catch {
+            local.sharedFailure = error.localizedDescription
             return local
         }
 
@@ -187,7 +200,7 @@ struct PhotoFace: View {
     let shade: Bool
     let position: CaptionPosition
     let filter: PhotoFilter
-    let captionSize: CaptionSize
+    let captionFont: Font
 
     init(_ design: PhotoDesign) {
         crop = CGPoint(x: min(1, max(-1, design.cropX ?? 0)), y: min(1, max(-1, design.cropY ?? 0)))
@@ -198,7 +211,9 @@ struct PhotoFace: View {
         shade = design.shade
         position = design.captionPosition ?? .leading
         filter = design.filter ?? .original
-        captionSize = design.captionSize ?? .regular
+        let captionSize = design.captionSize ?? .regular
+        captionFont = design.importedCaptionFont?.font(size: captionSize.points)
+            ?? (design.captionTypeface ?? .system).font(captionSize)
     }
 
     func travel(in box: CGSize) -> CGSize {
@@ -236,7 +251,7 @@ struct PhotoFace: View {
                 }
                 if !caption.isEmpty {
                     Text(caption)
-                        .font(captionSize.font.weight(.semibold))
+                        .font(captionFont)
                         .foregroundStyle(.white)
                         .lineLimit(2)
                         .multilineTextAlignment(position == .leading ? .leading : position == .trailing ? .trailing : .center)

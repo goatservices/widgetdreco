@@ -20,6 +20,7 @@ private struct StudioView: View {
     @State private var error: String?
     @State private var showingHelp = false
     @State private var localOnly = false
+    @State private var sharedFailure: String?
     @State private var search = ""
     @State private var sizeFilter: PhotoSize?
     @State private var homeWidgetCount: Int?
@@ -29,6 +30,7 @@ private struct StudioView: View {
     @State private var importing = false
     @State private var backupMessage: String?
     @State private var iconError: String?
+    @State private var iconUpdating = false
 
     private var homeWidgetSummary: String {
         guard let count = homeWidgetCount, count > 0 else { return "Fotoğraf widget’ı nasıl eklenir?" }
@@ -57,10 +59,13 @@ private struct StudioView: View {
                                 ForEach(["Cam", "Buz mavisi", "Klasik mavi"], id: \.self) { title in
                                     let name: String? = title == "Cam" ? nil : title == "Buz mavisi" ? "Silver" : "Classic"
                                     Button {
+                                        guard !iconUpdating, iconName != name else { return }
+                                        iconUpdating = true
                                         UIApplication.shared.setAlternateIconName(name) { failure in
                                             DispatchQueue.main.async {
-                                                iconName = UIApplication.shared.alternateIconName
+                                                if failure == nil { iconName = name }
                                                 iconError = failure?.localizedDescription
+                                                iconUpdating = false
                                             }
                                         }
                                     } label: {
@@ -69,7 +74,7 @@ private struct StudioView: View {
                                                 .clipShape(RoundedRectangle(cornerRadius: 13)).accessibilityHidden(true)
                                             Text(title)
                                             Spacer()
-                                            if iconName == name { Image(systemName: "checkmark") }
+                                            if iconName == name { Image(systemName: "checkmark.circle.fill").foregroundStyle(.cyan) }
                                         }
                                     }
                                 }
@@ -77,6 +82,11 @@ private struct StudioView: View {
                             }
                             .navigationTitle("Uygulama simgesi")
                         } label: { Label("Uygulama simgesi", systemImage: "app") }
+                        NavigationLink {
+                            FontSettings()
+                        } label: {
+                            Label("Yazı tipleri", systemImage: "textformat")
+                        }
                     }
                     Section("Widget’lar") {
                         Button { showingHelp = true } label: {
@@ -93,7 +103,8 @@ private struct StudioView: View {
                         Link("by player for players", destination: URL(string: "https://nolur.com")!)
                     }
                     if localOnly {
-                        Text("Tasarımlar bu cihazda saklanıyor. Ana Ekrana aktarmak için ortak App Group imzası gerekiyor.")
+                        Text(sharedFailure.map { "Widget paylaşım alanına yazılamadı. \($0)" }
+                             ?? "Bu kurulum widget paylaşım alanını açamadı. GitHub’daki WidgetDreco-AdHoc paketini yeniden imzalamadan kur.")
                             .font(.footnote)
                     }
                 }
@@ -106,6 +117,7 @@ private struct StudioView: View {
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             reload()
+            if !iconUpdating { iconName = UIApplication.shared.alternateIconName }
             WidgetCenter.shared.getCurrentConfigurations { result in
                 let count = try? result.get().filter { $0.kind == "DrecoPhoto" }.count
                 DispatchQueue.main.async { homeWidgetCount = count }
@@ -154,13 +166,27 @@ private struct StudioView: View {
                     Button {
                         draft = PhotoDesign()
                     } label: {
-                        Label("Yeni widget", systemImage: "plus")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity, minHeight: 50)
+                        HStack(spacing: 12) {
+                            Image(systemName: "plus")
+                                .font(.system(size: 16, weight: .semibold))
+                                .frame(width: 34, height: 34)
+                                .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                            Text("Yeni widget").font(.headline)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(12)
+                        .foregroundStyle(.white)
+                        .background(Color(red: 0.10, green: 0.11, blue: 0.14), in: RoundedRectangle(cornerRadius: 16))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 16)
+                                .strokeBorder(.white.opacity(0.12))
+                                .allowsHitTesting(false)
+                        }
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Color(red: 0.74, green: 0.72, blue: 0.96))
-                    .foregroundStyle(.black)
+                    .buttonStyle(.plain)
 
                     if let error {
                         Label(error, systemImage: "exclamationmark.circle")
@@ -274,6 +300,7 @@ private struct StudioView: View {
             let library = try PhotoLibrary.studio()
             designs = try library.list()
             localOnly = !library.isShared
+            sharedFailure = library.sharedFailure
             error = nil
         } catch {
             self.error = error.localizedDescription

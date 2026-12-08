@@ -16,18 +16,17 @@ struct PhotoEditor: View {
     @State private var pinchStart: CGFloat?
     @State private var origin: CGPoint?
     @State private var picking = false
+    @State private var fonts: [ImportedCaptionFont] = []
     private let saved: Bool
 
     private enum Field: Hashable { case title, caption }
     private enum Tool: String, CaseIterable {
         case photo = "Fotoğraf"
-        case frame = "Kadraj"
         case text = "Yazı"
 
         var symbol: String {
             switch self {
             case .photo: "photo"
-            case .frame: "crop"
             case .text: "textformat"
             }
         }
@@ -70,9 +69,11 @@ struct PhotoEditor: View {
                         .disabled(design.photo.isEmpty || importing)
                 }
             }
-            .confirmationDialog("Bu tasarım silinsin mi?", isPresented: $deleting, titleVisibility: .visible) {
+            .alert("Bu tasarım silinsin mi?", isPresented: $deleting) {
+                Button("Vazgeç", role: .cancel) {}
                 Button("Sil", role: .destructive) { delete() }
             }
+            .task { fonts = (try? CaptionFontLibrary.list()) ?? [] }
             .task(id: selection) {
                 guard let selection else { return }
                 await importPhoto(selection)
@@ -98,7 +99,6 @@ struct PhotoEditor: View {
                             }
                             .pickerStyle(.segmented)
                         }
-                    case .frame:
                         VStack(alignment: .leading, spacing: 16) {
                             Text("Yerleşim").font(.headline)
                             Picker("Yerleşim", selection: $design.fill) {
@@ -111,6 +111,7 @@ struct PhotoEditor: View {
                         .padding(.horizontal, 4)
                     case .text:
                         field("Fotoğraf üzerindeki yazı", placeholder: "Bir yazı ekle", text: $design.caption, focus: .caption)
+                        fontMenu
                         VStack(alignment: .leading, spacing: 10) {
                             Text("Yazı boyutu").font(.headline)
                             Picker("Yazı boyutu", selection: Binding(get: { design.captionSize ?? .regular },
@@ -201,14 +202,6 @@ struct PhotoEditor: View {
             .accessibilityLabel(design.photo.isEmpty ? "Fotoğraf ekle" : "Fotoğrafı değiştir")
             .frame(maxWidth: .infinity)
 
-            Button {
-                picking = true
-            } label: {
-                Label(design.photo.isEmpty ? "Fotoğraf seç" : "Fotoğrafı değiştir", systemImage: "photo")
-                    .frame(maxWidth: .infinity, minHeight: 40)
-            }
-            .buttonStyle(.bordered)
-
             Picker("Önizleme boyutu", selection: Binding(get: { design.previewSize ?? .small },
                                                         set: { design.previewSize = $0 })) {
                 ForEach(PhotoSize.allCases, id: \.self) { size in
@@ -216,6 +209,48 @@ struct PhotoEditor: View {
                 }
             }
             .pickerStyle(.segmented)
+        }
+    }
+
+    private var fontMenu: some View {
+        let name = design.importedCaptionFont?.name ?? (design.captionTypeface ?? .system).title
+        return Menu {
+            ForEach(CaptionTypeface.allCases, id: \.self) { typeface in
+                Button {
+                    design.captionTypeface = typeface
+                    design.importedCaptionFont = nil
+                } label: {
+                    if design.importedCaptionFont == nil, (design.captionTypeface ?? .system) == typeface {
+                        Label(typeface.title, systemImage: "checkmark")
+                    } else {
+                        Text(typeface.title)
+                    }
+                }
+            }
+            if !fonts.isEmpty {
+                Section("Yüklenen fontlar") {
+                    ForEach(fonts) { font in
+                        Button {
+                            design.importedCaptionFont = font
+                        } label: {
+                            if font.id == design.importedCaptionFont?.id {
+                                Label(font.name, systemImage: "checkmark")
+                            } else {
+                                Text(font.name)
+                            }
+                        }
+                    }
+                }
+            }
+        } label: {
+            HStack {
+                Text("Yazı tipi")
+                Spacer()
+                Text(name).foregroundStyle(.secondary).lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down").font(.caption)
+            }
+            .padding(14)
+            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
         }
     }
 
