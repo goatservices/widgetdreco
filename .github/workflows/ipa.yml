@@ -105,7 +105,7 @@ jobs:
               expected_group="${IOS_APP_GROUP:-group.$IOS_BUNDLE_ID}"
               info_group="$(/usr/libexec/PlistBuddy -c 'Print DrecoAppGroup' "$bundle/Info.plist")"
               test "$info_group" = "$expected_group"
-              codesign -d --entitlements - "$bundle" > "$RUNNER_TEMP/check-entitlements.plist"
+              codesign -d --entitlements - --xml "$bundle" > "$RUNNER_TEMP/check-entitlements.plist"
               signed_group="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$RUNNER_TEMP/check-entitlements.plist")"
               test "$signed_group" = "$expected_group"
             done
