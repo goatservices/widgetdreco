@@ -25,12 +25,9 @@ private struct StudioView: View {
     @State private var sizeFilter: PhotoSize?
     @State private var homeWidgetCount: Int?
 
-    @State private var iconName = UIApplication.shared.alternateIconName
     @State private var exporting = false
     @State private var importing = false
     @State private var backupMessage: String?
-    @State private var iconError: String?
-    @State private var iconUpdating = false
 
     private var homeWidgetSummary: String {
         guard let count = homeWidgetCount, count > 0 else { return "Fotoğraf widget’ı nasıl eklenir?" }
@@ -54,34 +51,6 @@ private struct StudioView: View {
             NavigationStack {
                 List {
                     Section {
-                        NavigationLink {
-                            List {
-                                ForEach(["Cam", "Buz mavisi", "Klasik mavi"], id: \.self) { title in
-                                    let name: String? = title == "Cam" ? nil : title == "Buz mavisi" ? "Silver" : "Classic"
-                                    Button {
-                                        guard !iconUpdating, iconName != name else { return }
-                                        iconUpdating = true
-                                        UIApplication.shared.setAlternateIconName(name) { failure in
-                                            DispatchQueue.main.async {
-                                                if failure == nil { iconName = name }
-                                                iconError = failure?.localizedDescription
-                                                iconUpdating = false
-                                            }
-                                        }
-                                    } label: {
-                                        HStack {
-                                            Image("Preview" + (name ?? "AppIcon")).resizable().frame(width: 56, height: 56)
-                                                .clipShape(RoundedRectangle(cornerRadius: 13)).accessibilityHidden(true)
-                                            Text(title)
-                                            Spacer()
-                                            if iconName == name { Image(systemName: "checkmark.circle.fill").foregroundStyle(.cyan) }
-                                        }
-                                    }
-                                }
-                                if let iconError { Text(iconError) }
-                            }
-                            .navigationTitle("Uygulama simgesi")
-                        } label: { Label("Uygulama simgesi", systemImage: "app") }
                         NavigationLink {
                             FontSettings()
                         } label: {
@@ -117,7 +86,6 @@ private struct StudioView: View {
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             reload()
-            if !iconUpdating { iconName = UIApplication.shared.alternateIconName }
             WidgetCenter.shared.getCurrentConfigurations { result in
                 let count = try? result.get().filter { $0.kind == "DrecoPhoto" }.count
                 DispatchQueue.main.async { homeWidgetCount = count }
