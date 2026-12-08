@@ -9,7 +9,7 @@
     "base": {
       "SWIFT_VERSION": "5.0",
       "MARKETING_VERSION": "1.0",
-      "CURRENT_PROJECT_VERSION": "17",
+      "CURRENT_PROJECT_VERSION": "18",
       "TARGETED_DEVICE_FAMILY": "1",
       "DRECO_APP_GROUP": "group.com.widgetdreco.app"
     }
@@ -40,7 +40,7 @@
       "info": {
         "path": "App/Info.plist",
         "properties": {
-          "CFBundleDisplayName": "\u2800",
+          "CFBundleDisplayName": "⠀",
           "DrecoAppGroup": "$(DRECO_APP_GROUP)",
           "UILaunchScreen": {}
         }
@@ -57,7 +57,7 @@
         "path": "Widget/Info.plist",
         "properties": {
           "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
-          "CFBundleDisplayName": "\u2800",
+          "CFBundleDisplayName": "⠀",
           "NSExtension": {
             "NSExtensionPointIdentifier": "com.apple.widgetkit-extension"
           },
