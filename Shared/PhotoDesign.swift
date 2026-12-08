@@ -201,8 +201,10 @@ struct PhotoFace: View {
     let position: CaptionPosition
     let filter: PhotoFilter
     let captionFont: Font
+    let widgetCaption: ImportedCaptionFont?
+    let captionSize: CaptionSize
 
-    init(_ design: PhotoDesign) {
+    init(_ design: PhotoDesign, isWidget: Bool = false) {
         crop = CGPoint(x: min(1, max(-1, design.cropX ?? 0)), y: min(1, max(-1, design.cropY ?? 0)))
         zoom = min(3, max(1, design.zoom ?? 1))
         image = UIImage(data: design.photo)
@@ -211,9 +213,11 @@ struct PhotoFace: View {
         shade = design.shade
         position = design.captionPosition ?? .leading
         filter = design.filter ?? .original
-        let captionSize = design.captionSize ?? .regular
-        captionFont = design.importedCaptionFont?.font(size: captionSize.points)
-            ?? (design.captionTypeface ?? .system).font(captionSize)
+        let size = design.captionSize ?? .regular
+        captionSize = size
+        widgetCaption = isWidget ? design.importedCaptionFont : nil
+        let previewFont = isWidget ? nil : design.importedCaptionFont?.font(size: size.points)
+        captionFont = previewFont ?? (design.captionTypeface ?? .system).font(size)
     }
 
     func travel(in box: CGSize) -> CGSize {
@@ -250,16 +254,27 @@ struct PhotoFace: View {
                                    startPoint: .center, endPoint: .bottom)
                 }
                 if !caption.isEmpty {
-                    Text(caption)
-                        .font(captionFont)
-                        .foregroundStyle(.white)
-                        .lineLimit(2)
-                        .multilineTextAlignment(position == .leading ? .leading : position == .trailing ? .trailing : .center)
-                        .frame(maxWidth: .infinity, alignment: position.alignment)
+                    captionLayer(width: geometry.size.width - 28)
                         .padding(14)
                 }
             }
             .clipped()
+        }
+    }
+
+    @ViewBuilder
+    private func captionLayer(width: CGFloat) -> some View {
+        if let widgetCaption,
+           let bitmap = widgetCaption.widgetImage(for: caption, size: captionSize.points,
+                                                  width: width, position: position) {
+            Image(uiImage: bitmap).accessibilityLabel(Text(caption))
+        } else {
+            Text(caption)
+                .font(captionFont)
+                .foregroundStyle(.white)
+                .lineLimit(2)
+                .multilineTextAlignment(position == .leading ? .leading : position == .trailing ? .trailing : .center)
+                .frame(maxWidth: .infinity, alignment: position.alignment)
         }
     }
 }

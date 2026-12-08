@@ -35,7 +35,7 @@ struct DrecoPhotoWidget: Widget {
         AppIntentConfiguration(kind: Self.kind, intent: PhotoConfiguration.self, provider: PhotoProvider()) { entry in
             Group {
                 if let design = entry.design {
-                    PhotoFace(design)
+                    PhotoFace(design, isWidget: true)
                 } else {
                     VStack(spacing: 8) {
                         Image(systemName: "photo")
